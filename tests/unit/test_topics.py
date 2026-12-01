@@ -46,6 +46,24 @@ class TopicTests(unittest.TestCase):
         self.assertEqual(result["noise_count"], 1)
         self.assertEqual(result["event_cluster_map"]["ev-solo"], -1)
 
+    def test_labeler_strips_urls_and_handles_devanagari(self):
+        events = [
+            {"event_id": "u1", "text": "Gemini Antigravity release notes https://goo.gle/4ksWkXA @dev_team"},
+            {"event_id": "u2", "text": "Building Gemini Antigravity agents https://goo.gle/3VdpIH1"},
+        ]
+        label_info = self.labeler.label_cluster(events)
+        joined = " ".join(label_info["keywords"]).lower()
+        for noise in ("http", "https", "goo", "gle", "dev_team"):
+            self.assertNotIn(noise, joined)
+        self.assertIn("gemini", joined)
+
+        hi_events = [
+            {"event_id": "h1", "text": "पावर ग्रिड सबस्टेशन पर बिजली बाधित होने की जांच।"},
+            {"event_id": "h2", "text": "बिजली और पावर ग्रिड सुरक्षा की समीक्षा बैठक।"},
+        ]
+        hi_label = self.labeler.label_cluster(hi_events)
+        self.assertTrue(any("ग्रिड" in k or "बिजली" in k for k in hi_label["keywords"]))
+
 
 if __name__ == "__main__":
     unittest.main()

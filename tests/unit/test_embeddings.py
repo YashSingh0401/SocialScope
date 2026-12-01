@@ -28,10 +28,24 @@ class EmbedderTests(unittest.TestCase):
 
     def test_transform_matches_fit_transform_shape(self):
         train = ["News updates on emergency response", "Medical teams deployed to disaster site"]
-        test = ["New emergency alerts issued for flood areas"]
-        self.embedder.fit_transform(train)
+        test = ["New emergency alerts issued for flood areas", "Completely unrelated culinary recipe"]
+        train_vectors = self.embedder.fit_transform(train)
         test_vectors = self.embedder.transform(test)
-        self.assertEqual(test_vectors.shape, (1, 32))
+        self.assertEqual(test_vectors.shape, (2, 32))
+        # Ensure transform preserves alignment with train vector space without re-fitting
+        sim_emergency = float(np.dot(train_vectors[0], test_vectors[0]))
+        sim_unrelated = float(np.dot(train_vectors[0], test_vectors[1]))
+        self.assertGreater(sim_emergency, sim_unrelated)
+
+    def test_hindi_devanagari_tokenization_similarity(self):
+        texts = [
+            "पावर ग्रिड पर साइबर हमला हुआ है।",
+            "बिजली ग्रिड सुरक्षा पर बड़ी रिपोर्ट जारी।",
+            "आज शाम क्रिकेट मैच का सीधा प्रसारण होगा।"
+        ]
+        vectors = self.embedder.fit_transform(texts)
+        self.assertEqual(vectors.shape, (3, 32))
+        self.assertGreater(float(np.dot(vectors[0], vectors[1])), float(np.dot(vectors[0], vectors[2])))
 
 
 if __name__ == "__main__":

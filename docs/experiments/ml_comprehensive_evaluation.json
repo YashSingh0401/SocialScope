@@ -1,10 +1,17 @@
 {
-  "timestamp": "2026-11-17T19:38:19Z",
-  "nlp_evaluation": {
+  "timestamp": "2026-12-01T14:03:45Z",
+  "nlp_smoke_evaluation": {
     "total_samples": 12,
-    "language_accuracy": 0.9167,
-    "sentiment_accuracy": 0.9167,
-    "sentiment_macro_f1": 0.9524,
+    "language_accuracy": 1.0,
+    "sentiment_accuracy": 1.0,
+    "sentiment_macro_f1": 1.0,
+    "sentiment_calibration": {
+      "evaluated_count": 12,
+      "coverage": 1.0,
+      "mean_confidence": 0.8695,
+      "brier_score": 0.0361,
+      "ece": 0.1305
+    },
     "language_slices": {
       "en": {
         "sample_count": 6,
@@ -12,7 +19,7 @@
       },
       "hi": {
         "sample_count": 6,
-        "accuracy": 0.8333
+        "accuracy": 1.0
       }
     },
     "confusion_matrix": {
@@ -31,35 +38,267 @@
       "positive": {
         "negative": 0,
         "neutral": 0,
-        "positive": 3,
-        "unavailable": 1
+        "positive": 4,
+        "unavailable": 0
       }
     },
-    "mean_latency_ms": 19.59,
-    "p95_latency_ms": 2435.05,
-    "total_entities_extracted": 0,
-    "emotion_distribution": {
-      "neutral": 5,
-      "joy": 3,
-      "anger": 4
-    }
+    "contagion_metrics": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "false_positives": 0,
+      "false_negatives": 0
+    },
+    "ner_metrics": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    "cold_start_ms": 2452.53,
+    "warm_mean_latency_ms": 24.87,
+    "warm_p95_latency_ms": 31.07
+  },
+  "nlp_benchmark_evaluation": {
+    "total_samples": 24,
+    "language_accuracy": 1.0,
+    "sentiment_accuracy": 0.9565,
+    "sentiment_macro_f1": 0.9633,
+    "sentiment_calibration": {
+      "evaluated_count": 23,
+      "coverage": 1.0,
+      "mean_confidence": 0.7947,
+      "brier_score": 0.1702,
+      "ece": 0.1618
+    },
+    "language_slices": {
+      "en": {
+        "sample_count": 9,
+        "accuracy": 0.8889
+      },
+      "hi": {
+        "sample_count": 11,
+        "accuracy": 1.0
+      },
+      "es": {
+        "sample_count": 1,
+        "accuracy": 1.0
+      },
+      "fr": {
+        "sample_count": 1,
+        "accuracy": 1.0
+      },
+      "ar": {
+        "sample_count": 1,
+        "accuracy": 1.0
+      }
+    },
+    "confusion_matrix": {
+      "negative": {
+        "negative": 11,
+        "neutral": 0,
+        "positive": 1,
+        "unavailable": 0
+      },
+      "neutral": {
+        "negative": 0,
+        "neutral": 4,
+        "positive": 0,
+        "unavailable": 0
+      },
+      "positive": {
+        "negative": 0,
+        "neutral": 0,
+        "positive": 7,
+        "unavailable": 0
+      }
+    },
+    "contagion_metrics": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "false_positives": 0,
+      "false_negatives": 0
+    },
+    "ner_metrics": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 20,
+      "fp": 0,
+      "fn": 0
+    },
+    "cold_start_ms": 28.29,
+    "warm_mean_latency_ms": 25.42,
+    "warm_p95_latency_ms": 39.22
   },
   "topic_clustering_evaluation": {
-    "status": "fewer_than_two_clusters",
-    "num_clusters": 1,
-    "silhouette_score": null,
-    "davies_bouldin_score": null
+    "status": "evaluated",
+    "num_clusters": 5,
+    "total_samples": 15,
+    "clustered_samples": 12,
+    "noise_samples": 3,
+    "silhouette_score": 0.1689,
+    "davies_bouldin_score": 1.4801,
+    "url_leak_clusters": 0,
+    "cluster_labels": [
+      {
+        "cluster_id": 0,
+        "size": 3,
+        "label": "Substation, Power, Power Grid — \"Power grid substation outage reported in Sector 4 following ...\"",
+        "keywords": [
+          "substation",
+          "power",
+          "power grid",
+          "grid",
+          "grid substation"
+        ]
+      },
+      {
+        "cluster_id": 1,
+        "size": 2,
+        "label": "सुरक्षा, सबस्टेशन, बिजली — \"पावर ग्रिड सबस्टेशन पर बिजली बाधित होने के बाद सुरक्षा जांच ...\"",
+        "keywords": [
+          "सुरक्षा",
+          "सबस्टेशन",
+          "बिजली",
+          "ग्रिड सबस्टेशन",
+          "ग्रिड"
+        ]
+      },
+      {
+        "cluster_id": 2,
+        "size": 2,
+        "label": "Multimodal, Developers, Sdk — \"Open-weight multimodal Gemma model benchmarked on edge devic...\"",
+        "keywords": [
+          "multimodal",
+          "developers",
+          "sdk",
+          "using",
+          "multimodal gemini"
+        ]
+      },
+      {
+        "cluster_id": 3,
+        "size": 2,
+        "label": "Bank, Inflation, Rate — \"Investors watch central bank interest rate guidance and infl...\"",
+        "keywords": [
+          "bank",
+          "inflation",
+          "rate",
+          "central bank",
+          "central"
+        ]
+      },
+      {
+        "cluster_id": 4,
+        "size": 3,
+        "label": "Traffic, Metro, Rain — \"Heavy monsoon rain causes expressway traffic delays and metr...\"",
+        "keywords": [
+          "traffic",
+          "metro",
+          "rain",
+          "expressway traffic",
+          "expressway"
+        ]
+      }
+    ]
+  },
+  "youtube_topic_evaluation": {
+    "status": "evaluated",
+    "num_clusters": 2,
+    "total_samples": 15,
+    "clustered_samples": 14,
+    "noise_samples": 1,
+    "silhouette_score": 0.0733,
+    "davies_bouldin_score": 1.9826,
+    "url_leak_clusters": 0,
+    "cluster_labels": [
+      {
+        "cluster_id": 0,
+        "size": 12,
+        "label": "Gemini, Google, Antigravity — \"🔊 Voice design and voice replication with Gemini 3.8 Flash T...\"",
+        "keywords": [
+          "gemini",
+          "google",
+          "antigravity",
+          "google antigravity",
+          "tts"
+        ]
+      },
+      {
+        "cluster_id": 1,
+        "size": 2,
+        "label": "Genie, Gemini, World — \"🧰 Builders building with Gemini Audio Google DeepMind's Paig...\"",
+        "keywords": [
+          "genie",
+          "gemini",
+          "world",
+          "gemini audio",
+          "google"
+        ]
+      }
+    ]
   },
   "trend_detection_evaluation": {
     "total_periods": 6,
-    "flagged_spikes_count": 1,
+    "flagged_spikes_count": 2,
     "flagged_indices": [
-      3
+      3,
+      4
     ],
-    "baseline_rmse": 18.8692,
+    "baseline_rmse": 20.5597,
     "spike_precision": 1.0,
-    "spike_recall": 0.5,
-    "spike_f1": 0.6667
+    "spike_recall": 1.0,
+    "spike_f1": 1.0
+  },
+  "trend_suites_evaluation": {
+    "sudden_and_sustained_surge": {
+      "total_periods": 6,
+      "flagged_spikes_count": 2,
+      "flagged_indices": [
+        3,
+        4
+      ],
+      "baseline_rmse": 20.5597,
+      "spike_precision": 1.0,
+      "spike_recall": 1.0,
+      "spike_f1": 1.0
+    },
+    "plateau_spike": {
+      "total_periods": 6,
+      "flagged_spikes_count": 2,
+      "flagged_indices": [
+        3,
+        4
+      ],
+      "baseline_rmse": 17.8979,
+      "spike_precision": 1.0,
+      "spike_recall": 1.0,
+      "spike_f1": 1.0
+    },
+    "low_volume_noise": {
+      "total_periods": 5,
+      "flagged_spikes_count": 0,
+      "flagged_indices": [],
+      "baseline_rmse": 1.3324,
+      "spike_precision": 0.0,
+      "spike_recall": 0.0,
+      "spike_f1": 0.0
+    }
+  },
+  "attention_calibration_evaluation": {
+    "calibrated": true,
+    "validation_count": 4,
+    "severity_agreement_rate": 1.0,
+    "thresholds_in_use": {
+      "CRITICAL": 75.0,
+      "HIGH": 50.0,
+      "MEDIUM": 25.0,
+      "LOW": 0.0
+    }
   },
   "governance": {
     "hardware": "CPU Local Execution",

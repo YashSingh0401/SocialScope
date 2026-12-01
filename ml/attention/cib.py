@@ -1,6 +1,7 @@
-from typing import List, Dict, Any, Tuple
-from datetime import datetime, timezone
+from typing import List, Dict, Any
+from datetime import datetime
 import re
+import unicodedata
 
 
 class CIBDetector:
@@ -14,7 +15,9 @@ class CIBDetector:
         self.text_similarity_threshold = text_similarity_threshold
 
     def _tokenize(self, text: str) -> set:
-        words = re.findall(r"\b\w{3,}\b", text.lower())
+        cleaned = unicodedata.normalize("NFC", (text or "").lower())
+        cleaned = re.sub(r"https?://\S+|www\.\S+", " ", cleaned)
+        words = re.findall(r"[a-zA-Z0-9_\u0900-\u0963\u0966-\u096F\u0971-\u097F]{3,}", cleaned)
         return set(words)
 
     def _jaccard(self, set_a: set, set_b: set) -> float:

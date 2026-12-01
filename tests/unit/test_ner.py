@@ -26,6 +26,22 @@ class NERTests(unittest.TestCase):
         self.assertEqual(self.extractor.extract_entities(None), [])
         self.assertEqual(self.extractor.extract_entities("Just a normal day."), [])
 
+    def test_extracts_persons_orgs_locations_without_url_leak(self):
+        text = (
+            "ISRO mission director Dr. Vikram Patel briefed Ministry of Power from Sector 4. "
+            "Read Neon Blog at https://isro.gov.in/Sector/4\n"
+            "यह हमला।"
+        )
+        entities = self.extractor.extract_entities(text)
+        by_label = {(e['text'], e['label']) for e in entities}
+        self.assertIn(('ISRO', 'ORGANIZATION'), by_label)
+        self.assertIn(('Vikram Patel', 'PERSON'), by_label)
+        self.assertIn(('Ministry of Power', 'ORGANIZATION'), by_label)
+        self.assertIn(('Sector 4', 'LOCATION'), by_label)
+        self.assertIn(('हमला', 'SECURITY_THREAT'), by_label)
+        self.assertNotIn(('Neon Blog', 'PERSON'), by_label)
+        self.assertFalse(any('isro.gov.in' in e['text'] for e in entities))
+
 
 if __name__ == '__main__':
     unittest.main()

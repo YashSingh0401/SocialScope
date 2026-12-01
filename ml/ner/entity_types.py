@@ -13,27 +13,36 @@ ENTITY_TYPES = {
 ORGANIZATION_KEYWORDS = {
     'ntro', 'cert-in', 'drdo', 'isro', 'indian army', 'iaf', 'navy', 'bsf', 'crpf',
     'police', 'ministry', 'parliament', 'government', 'rbi', 'intelligence bureau', 'raw',
-    'twitter', 'telegram', 'reddit', 'youtube', 'whatsapp', 'facebook',
-    'सरकार', 'पुलिस', 'सेना', 'मंत्रालय', 'खुफिया', 'इसरो', 'डीआरडीओ'
+    'cbi', 'nia', 'sebi', 'nasa', 'nato', 'united nations', 'who', 'bbc', 'reuters', 'pti', 'ani',
+    'google for developers', 'google antigravity', 'google', 'openai', 'anthropic', 'microsoft',
+    'meta', 'nvidia', 'apple', 'amazon', 'github',
+    'twitter', 'telegram', 'reddit', 'youtube', 'whatsapp', 'facebook', 'instagram', 'linkedin',
+    'सरकार', 'पुलिस', 'सेना', 'मंत्रालय', 'खुफिया', 'इसरो', 'डीआरडीओ', 'रक्षा मंत्रालय', 'गृह मंत्रालय'
 }
 
 LOCATION_KEYWORDS = {
-    'delhi', 'new delhi', 'mumbai', 'bengaluru', 'hyderabad', 'kolkata', 'chennai',
+    'delhi', 'new delhi', 'mumbai', 'bengaluru', 'bangalore', 'hyderabad', 'kolkata', 'chennai',
     'jammu', 'kashmir', 'srinagar', 'ladakh', 'punjab', 'assam', 'manipur', 'arunachal',
+    'uttar pradesh', 'maharashtra', 'gujarat', 'karnataka', 'tamil nadu', 'kerala', 'bihar', 'rajasthan',
     'india', 'pakistan', 'china', 'tibet', 'bangladesh', 'myanmar',
-    'दिल्ली', 'मुंबई', 'जम्मू', 'कश्मीर', 'लद्दाख', 'पंजाब', 'भारत', 'श्रीनगर'
+    'washington', 'london', 'beijing', 'moscow', 'tokyo', 'singapore', 'dubai', 'usa', 'uk',
+    'दिल्ली', 'नई दिल्ली', 'मुंबई', 'बेंगलुरु', 'हैदराबाद', 'कोलकाता', 'चेन्नई',
+    'जम्मू', 'कश्मीर', 'लद्दाख', 'पंजाब', 'भारत', 'श्रीनगर', 'उत्तर प्रदेश', 'महाराष्ट्र', 'पाकिस्तान', 'चीन'
 }
 
 INFRASTRUCTURE_KEYWORDS = {
     'power grid', 'grid', 'substation', 'transmission', 'nuclear plant', 'satellite',
     'refinery', 'pipeline', 'telecom', 'tower', 'fiber optic', 'airport', 'railway', 'station',
-    'server', 'datacenter', 'gateway', 'switch',
-    'पावर ग्रिड', 'ग्रिड', 'सबस्टेशन', 'बिजली', 'दूरसंचार', 'उपग्रह', 'हवाई अड्डा', 'रेलवे'
+    'server', 'datacenter', 'gateway', 'switch', 'scada', 'hospital', 'highway', 'expressway', 'metro',
+    'पावर ग्रिड', 'ग्रिड', 'सबस्टेशन', 'बिजली', 'दूरसंचार', 'उपग्रह', 'हवाई अड्डा', 'हवाईअड्डा',
+    'रेलवे', 'अस्पताल', 'मेट्रो', 'राजमार्ग'
 }
 
 SECURITY_THREAT_KEYWORDS = {
-    'blackout', 'breach', 'cyberattack', 'malware', 'ransomware', 'exploit', 'phishing',
-    'ddos', 'sabotage', 'blast', 'explosion', 'leak', 'espionage', 'incursion', 'ambush',
-    'threat', 'compromised', 'outage', 'alert', 'emergency', 'attack',
-    'हमला', 'हैक', 'विस्फोट', 'ब्लाकआउट', 'धमाका', 'जासूसी', 'खतरा', 'सेंधमारी', 'साइबर हमला'
+    'blackout', 'blackouts', 'breach', 'breaches', 'cyberattack', 'malware', 'ransomware', 'exploit',
+    'phishing', 'ddos', 'sabotage', 'blast', 'explosion', 'leak', 'espionage', 'incursion', 'ambush',
+    'threat', 'compromised', 'outage', 'outages', 'alert', 'emergency', 'attack', 'attacks',
+    'hacked', 'hijack', 'disinformation', 'misinformation', 'propaganda', 'botnet',
+    'हमला', 'हमले', 'हैक', 'विस्फोट', 'ब्लाकआउट', 'धमाका', 'जासूसी', 'खतरा', 'सेंधमारी',
+    'साइबर हमला', 'साजिश', 'अफवाह', 'आतंकी'
 }

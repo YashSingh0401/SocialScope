@@ -1,0 +1,40 @@
+{
+  "nlp_cases": [
+    {
+      "id": "hinglish_pos_01",
+      "category": "hinglish",
+      "language": "hi",
+      "sentiment": "positive",
+      "contagion_risk": false,
+      "expected_entities": [],
+      "text": "Service bhut hi acchi thi, maza aa gya!"
+    },
+    {
+      "id": "hinglish_neg_01",
+      "category": "hinglish",
+      "language": "hi",
+      "sentiment": "negative",
+      "contagion_risk": false,
+      "expected_entities": [],
+      "text": "Yaar, ye product bilkul bakwas hai, paisa waste ho gya."
+    },
+    {
+      "id": "hinglish_sarcasm_01",
+      "category": "hinglish_sarcasm",
+      "language": "hi",
+      "sentiment": "negative",
+      "contagion_risk": false,
+      "expected_entities": [],
+      "text": "Wah, kya service hai! Do ghante se wait kr rha hu, abhi tk order ni aaya."
+    },
+    {
+      "id": "en_code_switch_01",
+      "category": "code_switching",
+      "language": "en",
+      "sentiment": "neutral",
+      "contagion_risk": false,
+      "expected_entities": ["Mumbai"],
+      "text": "Kal Mumbai me meeting hai, so please be on time."
+    }
+  ]
+}

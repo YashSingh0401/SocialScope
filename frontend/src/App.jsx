@@ -79,12 +79,14 @@ export default function App() {
         ]);
 
         if (active) {
+          // If all requests caught as null, backend is unavailable or not returning valid data
+          const hasSuccessfulData = o !== null || tr !== null || top !== null || net !== null || alt !== null;
           if (o) setOverviewData(o);
           if (tr) setTrendsData(tr);
           if (top) setTopicsData(top);
           if (net) setNetworkData(net);
           if (alt) setAlertsData(alt);
-          setIsConnected(true);
+          setIsConnected(Boolean(hasSuccessfulData && o !== null));
         }
       } catch {
         if (active) setIsConnected(false);

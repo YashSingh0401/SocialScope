@@ -5,6 +5,8 @@ import subprocess
 import sys
 import time
 
+from backend.app.db.connection import _load_env_fallback
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -20,12 +22,14 @@ def main():
     print(f"  Health Check:    http://{args.host}:{port}/health")
     print("=" * 72)
 
+    _load_env_fallback()
     children = []
     has_db = bool(os.environ.get("DATABASE_URL"))
     if has_db:
-        print("[INFO] DATABASE_URL detected: starting replay and NLP background workers...")
+        print("[INFO] DATABASE_URL detected: starting replay, NLP, and analytics serving workers...")
         children.append(subprocess.Popen([sys.executable, '-m', 'scripts.replay_worker']))
         children.append(subprocess.Popen([sys.executable, '-m', 'scripts.nlp_worker']))
+        children.append(subprocess.Popen([sys.executable, '-m', 'scripts.analytics_worker']))
     else:
         print("[INFO] Running in Standalone / Demo Intelligence mode.")
         print("[INFO] To enable live PostgreSQL streaming: install PostgreSQL or set DATABASE_URL.\n")

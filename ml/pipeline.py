@@ -23,12 +23,17 @@ class Analyzer:
 
         return {
             **lang_res,
-            **sent_res,
+            'sentiment': sent_res.get('sentiment'),
+            'sentiment_score': sent_res.get('sentiment_score'),
+            'calibrated_score': sent_res.get('calibrated_score'),
+            'probabilities': sent_res.get('probabilities', {}),
+            'sentiment_status': sent_res.get('sentiment_status'),
             'entities': entities,
             'emotion': emotion_res['top_emotion'],
             'emotion_scores': emotion_res['emotion_scores'],
             'stance': emotion_res['stance'],
             'is_contagion_risk': emotion_res['is_contagion_risk'],
+            'is_sarcastic': emotion_res.get('is_sarcastic', False),
             'pipeline_version': PIPELINE_VERSION,
             'model_id': MODEL_ID,
             'model_revision': REVISION,

@@ -1,0 +1,340 @@
+{
+  "nlp_cases": [
+    {
+      "id": "en_pos_01",
+      "category": "standard_en",
+      "language": "en",
+      "sentiment": "positive",
+      "contagion_risk": false,
+      "expected_entities": [],
+      "text": "The support team resolved our billing issue quickly and politely. Great service!"
+    },
+    {
+      "id": "en_neg_complaint_01",
+      "category": "complaint_non_contagion",
+      "language": "en",
+      "sentiment": "negative",
+      "contagion_risk": false,
+      "expected_entities": [],
+      "text": "The delivery was delayed by three days and the package arrived damaged. Very disappointing."
+    },
+    {
+      "id": "en_neg_negation_01",
+      "category": "negation",
+      "language": "en",
+      "sentiment": "negative",
+      "contagion_risk": false,
+      "expected_entities": [],
+      "text": "I am not happy with this software update; the dashboard keeps crashing."
+    },
+    {
+      "id": "en_neu_01",
+      "category": "standard_en",
+      "language": "en",
+      "sentiment": "neutral",
+      "contagion_risk": false,
+      "expected_entities": ["Reserve Bank", "Mumbai"],
+      "text": "The Reserve Bank scheduled its quarterly policy briefing for Friday morning in Mumbai."
+    },
+    {
+      "id": "en_contagion_01",
+      "category": "threat_contagion",
+      "language": "en",
+      "sentiment": "negative",
+      "contagion_risk": true,
+      "expected_entities": ["Emergency", "@grid_watch", "cyberattack", "blackout", "power grid", "Sector 4", "#BlackoutAlert"],
+      "text": "Emergency panic! @grid_watch warns of a massive cyberattack and blackout across the power grid in Sector 4! #BlackoutAlert"
+    },
+    {
+      "id": "en_contagion_02",
+      "category": "rage_contagion",
+      "language": "en",
+      "sentiment": "negative",
+      "contagion_risk": true,
+      "expected_entities": ["Ministry of Health"],
+      "text": "Outrage over this corrupt scandal! Boycott the Ministry of Health officials immediately!"
+    },
+    {
+      "id": "en_sarcasm_01",
+      "category": "sarcasm_challenging",
+      "language": "en",
+      "sentiment": "negative",
+      "contagion_risk": false,
+      "expected_entities": ["outage"],
+      "text": "Oh fantastic, another two hour outage right during my presentation. Just what I needed today."
+    },
+    {
+      "id": "en_ner_rich_01",
+      "category": "ner_with_url",
+      "language": "en",
+      "sentiment": "neutral",
+      "contagion_risk": false,
+      "expected_entities": ["ISRO", "Vikram Patel"],
+      "text": "ISRO mission director Dr. Vikram Patel shared telemetry notes from the launch pad at https://isro.gov.in/mission-update"
+    },
+    {
+      "id": "hi_pos_01",
+      "category": "standard_hi",
+      "language": "hi",
+      "sentiment": "positive",
+      "contagion_risk": false,
+      "expected_entities": [],
+      "text": "यह सेवा बहुत अच्छी है और मुझे समय पर पूरी सहायता मिली।"
+    },
+    {
+      "id": "hi_pos_short_fallback",
+      "category": "devanagari_fallback",
+      "language": "hi",
+      "sentiment": "positive",
+      "contagion_risk": false,
+      "expected_entities": [],
+      "text": "आपकी मदद के लिए बहुत धन्यवाद। आपने बहुत अच्छा काम किया।"
+    },
+    {
+      "id": "hi_neg_complaint_01",
+      "category": "complaint_non_contagion",
+      "language": "hi",
+      "sentiment": "negative",
+      "contagion_risk": false,
+      "expected_entities": [],
+      "text": "यह उत्पाद बेकार है और मेरा पैसा बर्बाद हो गया।"
+    },
+    {
+      "id": "hi_neg_complaint_02",
+      "category": "complaint_non_contagion",
+      "language": "hi",
+      "sentiment": "negative",
+      "contagion_risk": false,
+      "expected_entities": [],
+      "text": "यह सेवा बहुत खराब है। मैं बहुत निराश और नाराज़ हूँ।"
+    },
+    {
+      "id": "hi_neu_01",
+      "category": "standard_hi",
+      "language": "hi",
+      "sentiment": "neutral",
+      "contagion_risk": false,
+      "expected_entities": ["दिल्ली"],
+      "text": "कल सुबह दस बजे दिल्ली में परिवहन समिति की नियमित बैठक होगी।"
+    },
+    {
+      "id": "hi_contagion_01",
+      "category": "threat_contagion",
+      "language": "hi",
+      "sentiment": "negative",
+      "contagion_risk": true,
+      "expected_entities": ["पावर ग्रिड", "साइबर हमला"],
+      "text": "आपातकाल चेतावनी! पावर ग्रिड पर बड़ा साइबर हमला हुआ है और पूरे शहर में दहशत फैल रही है।"
+    },
+    {
+      "id": "hi_contagion_02",
+      "category": "rage_contagion",
+      "language": "hi",
+      "sentiment": "negative",
+      "contagion_risk": true,
+      "expected_entities": ["सरकार"],
+      "text": "इस भ्रष्ट घोटाले के खिलाफ भारी क्रोध है! सरकार के इस फैसले का बहिष्कार करो।"
+    },
+    {
+      "id": "hi_joy_emotion_01",
+      "category": "hindi_emotion",
+      "language": "hi",
+      "sentiment": "positive",
+      "contagion_risk": false,
+      "expected_entities": ["भारत"],
+      "text": "भारत की इस शानदार जीत पर पूरे देश को बहुत खुशी और गर्व है।"
+    },
+    {
+      "id": "es_pos_01",
+      "category": "multilingual_es",
+      "language": "es",
+      "sentiment": "positive",
+      "contagion_risk": false,
+      "expected_entities": [],
+      "text": "El servicio de atención al cliente fue excelente y resolvieron todo muy rápido."
+    },
+    {
+      "id": "fr_neg_01",
+      "category": "multilingual_fr",
+      "language": "fr",
+      "sentiment": "negative",
+      "contagion_risk": false,
+      "expected_entities": [],
+      "text": "Ce produit est vraiment mauvais et le service après-vente est catastrophique."
+    },
+    {
+      "id": "ar_pos_01",
+      "category": "multilingual_ar",
+      "language": "ar",
+      "sentiment": "positive",
+      "contagion_risk": false,
+      "expected_entities": [],
+      "text": "الخدمة ممتازة جدا وفريق الدعم متعاون وسريع في الرد."
+    },
+    {
+      "id": "und_short_01",
+      "category": "insufficient_text",
+      "language": "und",
+      "sentiment": null,
+      "contagion_risk": false,
+      "expected_entities": ["@user1"],
+      "text": "https://t.co/abc123 @user1 98765"
+    },
+    {
+      "id": "hinglish_pos_01",
+      "category": "hinglish",
+      "language": "hi",
+      "sentiment": "positive",
+      "contagion_risk": false,
+      "expected_entities": [],
+      "text": "Service bhut hi acchi thi, maza aa gya!"
+    },
+    {
+      "id": "hinglish_neg_01",
+      "category": "hinglish",
+      "language": "hi",
+      "sentiment": "negative",
+      "contagion_risk": false,
+      "expected_entities": [],
+      "text": "Yaar, ye product bilkul bakwas hai, paisa waste ho gya."
+    },
+    {
+      "id": "hinglish_sarcasm_01",
+      "category": "hinglish_sarcasm",
+      "language": "hi",
+      "sentiment": "negative",
+      "contagion_risk": false,
+      "expected_entities": [],
+      "text": "Wah, kya service hai! Do ghante se wait kr rha hu, abhi tk order ni aaya."
+    },
+    {
+      "id": "en_code_switch_01",
+      "category": "code_switching",
+      "language": "en",
+      "sentiment": "neutral",
+      "contagion_risk": false,
+      "expected_entities": ["Mumbai"],
+      "text": "Kal Mumbai me meeting hai, so please be on time."
+    }
+  ],
+  "topic_cases": [
+    {
+      "event_id": "t_grid_1",
+      "topic": "grid_cyber",
+      "text": "Power grid substation outage reported in Sector 4 following suspected cyberattack https://t.co/grid1 @grid_ops"
+    },
+    {
+      "event_id": "t_grid_2",
+      "topic": "grid_cyber",
+      "text": "Engineers inspecting transmission substation after power grid blackout alerts #BlackoutAlert"
+    },
+    {
+      "event_id": "t_grid_3",
+      "topic": "grid_cyber",
+      "text": "Emergency response team investigates cyberattack rumors at northern power grid substation."
+    },
+    {
+      "event_id": "t_grid_4",
+      "topic": "grid_cyber",
+      "text": "पावर ग्रिड सबस्टेशन पर बिजली बाधित होने के बाद सुरक्षा जांच शुरू।"
+    },
+    {
+      "event_id": "t_grid_5",
+      "topic": "grid_cyber",
+      "text": "बिजली ग्रिड और सबस्टेशन सुरक्षा पर तकनीकी टीम की रिपोर्ट जारी।"
+    },
+    {
+      "event_id": "t_ai_1",
+      "topic": "ai_tools",
+      "text": "Developers building multimodal Gemini agents using Antigravity SDK https://goo.gle/4ksWkXA"
+    },
+    {
+      "event_id": "t_ai_2",
+      "topic": "ai_tools",
+      "text": "Tutorial on fine-tuning open Gemma embedding models for fast CPU inference https://goo.gle/4fbzYpU"
+    },
+    {
+      "event_id": "t_ai_3",
+      "topic": "ai_tools",
+      "text": "New voice synthesis API released for Gemini developer workflows and local agents."
+    },
+    {
+      "event_id": "t_ai_4",
+      "topic": "ai_tools",
+      "text": "Open-weight multimodal Gemma model benchmarked on edge devices by Google developers."
+    },
+    {
+      "event_id": "t_mkt_1",
+      "topic": "markets",
+      "text": "Global equity markets rally as central bank pauses interest rate hikes amid cooling inflation."
+    },
+    {
+      "event_id": "t_mkt_2",
+      "topic": "markets",
+      "text": "Stock index reaches quarterly high while bond yields fall after inflation data release."
+    },
+    {
+      "event_id": "t_mkt_3",
+      "topic": "markets",
+      "text": "Investors watch central bank interest rate guidance and inflation outlook this quarter."
+    },
+    {
+      "event_id": "t_transit_1",
+      "topic": "transit",
+      "text": "Heavy monsoon rain causes expressway traffic delays and metro schedule adjustments."
+    },
+    {
+      "event_id": "t_transit_2",
+      "topic": "transit",
+      "text": "Commuters advised to use metro rail as highway flooding slows expressway traffic."
+    },
+    {
+      "event_id": "t_transit_3",
+      "topic": "transit",
+      "text": "Railway and metro authorities deploy extra buses during heavy rain traffic disruption."
+    }
+  ],
+  "trend_suites": [
+    {
+      "name": "sudden_and_sustained_surge",
+      "spike_growth_threshold": 1.5,
+      "min_spike_volume": 3,
+      "ground_truth_spikes": [3, 4],
+      "timeline": [
+        {"day": "2026-03-01", "count": 10},
+        {"day": "2026-03-02", "count": 12},
+        {"day": "2026-03-03", "count": 11},
+        {"day": "2026-03-04", "count": 45},
+        {"day": "2026-03-05", "count": 48},
+        {"day": "2026-03-06", "count": 14}
+      ]
+    },
+    {
+      "name": "plateau_spike",
+      "spike_growth_threshold": 1.5,
+      "min_spike_volume": 5,
+      "ground_truth_spikes": [3, 4],
+      "timeline": [
+        {"day": "2026-03-01", "count": 8},
+        {"day": "2026-03-02", "count": 9},
+        {"day": "2026-03-03", "count": 10},
+        {"day": "2026-03-04", "count": 40},
+        {"day": "2026-03-05", "count": 40},
+        {"day": "2026-03-06", "count": 11}
+      ]
+    },
+    {
+      "name": "low_volume_noise",
+      "spike_growth_threshold": 1.5,
+      "min_spike_volume": 5,
+      "ground_truth_spikes": [],
+      "timeline": [
+        {"day": "2026-03-01", "count": 1},
+        {"day": "2026-03-02", "count": 2},
+        {"day": "2026-03-03", "count": 1},
+        {"day": "2026-03-04", "count": 4},
+        {"day": "2026-03-05", "count": 2}
+      ]
+    }
+  ]
+}

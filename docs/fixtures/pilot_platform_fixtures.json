@@ -1,0 +1,104 @@
+{
+  "schema_version": "1.0.0",
+  "pilot_platforms": ["reddit", "youtube"],
+  "reddit_platform_response": {
+    "workspace_id": "default-workspace",
+    "dataset_version": "ds_pilot_v1",
+    "platform": "Reddit",
+    "is_live_data": true,
+    "eligible_count": 48,
+    "annotated_count": 44,
+    "metrics": {
+      "posts": 48,
+      "comments": 286,
+      "active_subreddits": 4
+    },
+    "gaps": [
+      {
+        "kind": "pending_annotation",
+        "count": 4,
+        "detail": "4 of 48 eligible events awaiting NLP enrichment"
+      },
+      {
+        "kind": "missing_parent_reference",
+        "count": 2,
+        "detail": "2 nested replies have missing parent comment references"
+      }
+    ]
+  },
+  "youtube_platform_response": {
+    "workspace_id": "default-workspace",
+    "dataset_version": "ds_pilot_v1",
+    "platform": "YouTube",
+    "is_live_data": true,
+    "eligible_count": 32,
+    "annotated_count": 30,
+    "metrics": {
+      "videos": 6,
+      "collected_comments": 26,
+      "reply_count": 8
+    },
+    "gaps": [
+      {
+        "kind": "comments_disabled",
+        "count": 1,
+        "detail": "1 video had comments disabled by uploader"
+      },
+      {
+        "kind": "unavailable_sentiment",
+        "count": 2,
+        "detail": "2 comments had undetermined language / unavailable sentiment"
+      }
+    ]
+  },
+  "paginated_evidence_response": {
+    "workspace_id": "default-workspace",
+    "dataset_version": "ds_pilot_v1",
+    "eligible_count": 80,
+    "annotated_count": 74,
+    "limit": 2,
+    "next_cursor": "MjAyNi0xMS0yOFQxMDowNTowMCswMDowMHw0NzE5YjZkMC01YjFkLTRmMWItOTQ0MS1mYjhhMzAyYzI1OTA=",
+    "has_more": true,
+    "items": [
+      {
+        "event_id": "4719b6d0-5b1d-4f1b-9441-fb8a302c2590",
+        "platform": "reddit",
+        "source_id": "rd-sample-1",
+        "actor_ref": "u/grid_observer",
+        "actor_missing": false,
+        "timestamp": "2026-11-28T10:10:00+00:00",
+        "text": "Substation telemetry normal across Zone 2.",
+        "detected_language": "en",
+        "sentiment": "positive",
+        "sentiment_status": "predicted"
+      },
+      {
+        "event_id": "8e1102a1-20a3-48f3-a219-11e0239c0441",
+        "platform": "youtube",
+        "source_id": "yt-sample-2",
+        "actor_ref": null,
+        "actor_missing": true,
+        "timestamp": "2026-11-28T10:05:00+00:00",
+        "text": "???",
+        "detected_language": "und",
+        "sentiment": "unavailable",
+        "sentiment_status": "unavailable"
+      }
+    ]
+  },
+  "error_fixtures": {
+    "stale_review_409": {
+      "status": 409,
+      "detail": "Stale edit conflict: expected revision 1, but current revision is 2",
+      "request_id": "req_a1b2c3d4e5f6"
+    },
+    "rate_limit_429": {
+      "status": 429,
+      "headers": {
+        "Retry-After": "12"
+      },
+      "detail": "Rate limit exceeded for workspace 'default-workspace'. Retry after 12s.",
+      "request_id": "req_f6e5d4c3b2a1"
+    }
+  }
+}

@@ -61,11 +61,50 @@ def evaluate_sentiment_predictions(predictions: list[dict], labels: list[str] = 
             'accuracy': round(slice_correct / len(items), 4) if items else 0.0
         }
 
+    # Probability calibration (multi-class Brier score and 10-bin ECE)
+    prob_items = [
+        p for p in predictions
+        if isinstance(p.get('probabilities'), dict)
+        and p.get('predicted_sentiment') in labels
+        and p.get('expected_sentiment') in labels
+    ]
+    calibration = None
+    if prob_items:
+        brier_sum = 0.0
+        bins = [[] for _ in range(10)]
+        confs = []
+        for p in prob_items:
+            probs = p['probabilities']
+            true_lbl = p['expected_sentiment']
+            pred_lbl = p['predicted_sentiment']
+            brier_sum += sum((float(probs.get(lbl, 0.0)) - (1.0 if lbl == true_lbl else 0.0)) ** 2 for lbl in labels)
+            conf = float(probs.get(pred_lbl, max(probs.values()) if probs else 0.0))
+            confs.append(conf)
+            bin_idx = min(9, max(0, int(conf * 10)))
+            bins[bin_idx].append((conf, 1.0 if pred_lbl == true_lbl else 0.0))
+
+        n_prob = len(prob_items)
+        ece = 0.0
+        for bucket in bins:
+            if bucket:
+                avg_conf = sum(c for c, _ in bucket) / len(bucket)
+                avg_acc = sum(a for _, a in bucket) / len(bucket)
+                ece += (len(bucket) / n_prob) * abs(avg_acc - avg_conf)
+
+        calibration = {
+            'evaluated_count': n_prob,
+            'coverage': round(n_prob / total, 4),
+            'mean_confidence': round(sum(confs) / n_prob, 4),
+            'brier_score': round(brier_sum / n_prob, 4),
+            'ece': round(ece, 4)
+        }
+
     return {
         'sample_count': total,
         'accuracy': round(accuracy, 4),
         'macro_f1': round(macro_f1, 4),
         'per_class_metrics': per_class,
         'confusion_matrix': matrix,
-        'language_slice_metrics': slice_metrics
+        'language_slice_metrics': slice_metrics,
+        'calibration': calibration
     }

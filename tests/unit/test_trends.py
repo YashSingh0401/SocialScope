@@ -41,6 +41,19 @@ class TrendTests(unittest.TestCase):
         self.assertFalse(analyzed[0]["is_spike"])
         self.assertTrue(analyzed[2]["is_spike"])
 
+    def test_sustained_multi_period_spikes_detected(self):
+        timeline = [
+            {"day": "2026-03-01", "count": 10},
+            {"day": "2026-03-02", "count": 12},
+            {"day": "2026-03-03", "count": 11},
+            {"day": "2026-03-04", "count": 45},
+            {"day": "2026-03-05", "count": 48},
+            {"day": "2026-03-06", "count": 45},
+            {"day": "2026-03-07", "count": 14}
+        ]
+        analyzed = self.detector.analyze_topic_timeline(timeline)
+        self.assertEqual([b["is_spike"] for b in analyzed], [False, False, False, True, True, True, False])
+
 
 if __name__ == "__main__":
     unittest.main()

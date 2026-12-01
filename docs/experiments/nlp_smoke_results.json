@@ -2,9 +2,9 @@
   "evaluation_type": "synthetic_smoke_check_not_generalization_benchmark",
   "sample_count": 12,
   "pipeline_version": "langid-1.1.6_xlmt-int8-3112e85dea04_v1",
-  "language_correct": 11,
-  "sentiment_correct": 11,
-  "sentiment_macro_f1": 0.9523809523809523,
+  "language_correct": 12,
+  "sentiment_correct": 12,
+  "sentiment_macro_f1": 1.0,
   "confusion_true_labels": [
     "negative",
     "neutral",
@@ -32,11 +32,11 @@
     [
       0,
       0,
-      3,
-      1
+      4,
+      0
     ]
   ],
-  "warm_mean_inference_ms": 48.410000000000004,
+  "warm_mean_inference_ms": 44.97818181818182,
   "results": [
     {
       "expected": {
@@ -50,17 +50,30 @@
         "language_status": "detected",
         "sentiment": "positive",
         "sentiment_score": 0.9270607829093933,
+        "calibrated_score": 0.8507077437639236,
         "probabilities": {
           "negative": 0.01883058436214924,
           "neutral": 0.05410856008529663,
           "positive": 0.9270607829093933
         },
         "sentiment_status": "predicted",
-        "truncated": false,
+        "entities": [],
+        "emotion": "joy",
+        "emotion_scores": {
+          "anger": 0.0,
+          "fear": 0.0,
+          "joy": 0.9,
+          "sadness": 0.0,
+          "surprise": 0.0,
+          "neutral": 0.1
+        },
+        "stance": "support",
+        "is_contagion_risk": false,
+        "is_sarcastic": false,
         "pipeline_version": "langid-1.1.6_xlmt-int8-3112e85dea04_v1",
         "model_id": "onnx-community/twitter-xlm-roberta-base-sentiment-ONNX",
         "model_revision": "3112e85dea04f0019bf01282916588e3c9dd9bc8",
-        "inference_ms": 2641.39
+        "inference_ms": 4657.85
       }
     },
     {
@@ -75,17 +88,30 @@
         "language_status": "detected",
         "sentiment": "negative",
         "sentiment_score": 0.9537954330444336,
+        "calibrated_score": 0.9561056613922119,
         "probabilities": {
           "negative": 0.9537954330444336,
           "neutral": 0.0321887843310833,
           "positive": 0.014015687629580498
         },
         "sentiment_status": "predicted",
-        "truncated": false,
+        "entities": [],
+        "emotion": "anger",
+        "emotion_scores": {
+          "anger": 0.416,
+          "fear": 0.065,
+          "joy": 0.0,
+          "sadness": 0.39,
+          "surprise": 0.0,
+          "neutral": 0.13
+        },
+        "stance": "oppose",
+        "is_contagion_risk": false,
+        "is_sarcastic": false,
         "pipeline_version": "langid-1.1.6_xlmt-int8-3112e85dea04_v1",
         "model_id": "onnx-community/twitter-xlm-roberta-base-sentiment-ONNX",
         "model_revision": "3112e85dea04f0019bf01282916588e3c9dd9bc8",
-        "inference_ms": 62.87
+        "inference_ms": 43.36
       }
     },
     {
@@ -100,17 +126,30 @@
         "language_status": "detected",
         "sentiment": "neutral",
         "sentiment_score": 0.7855876088142395,
+        "calibrated_score": 0.7263082283735275,
         "probabilities": {
           "negative": 0.05687427520751953,
           "neutral": 0.7855876088142395,
           "positive": 0.15753817558288574
         },
         "sentiment_status": "predicted",
-        "truncated": false,
+        "entities": [],
+        "emotion": "neutral",
+        "emotion_scores": {
+          "anger": 0.0,
+          "fear": 0.0,
+          "joy": 0.0,
+          "sadness": 0.0,
+          "surprise": 0.0,
+          "neutral": 1.0
+        },
+        "stance": "neutral",
+        "is_contagion_risk": false,
+        "is_sarcastic": false,
         "pipeline_version": "langid-1.1.6_xlmt-int8-3112e85dea04_v1",
         "model_id": "onnx-community/twitter-xlm-roberta-base-sentiment-ONNX",
         "model_revision": "3112e85dea04f0019bf01282916588e3c9dd9bc8",
-        "inference_ms": 114.63
+        "inference_ms": 48.14
       }
     },
     {
@@ -125,17 +164,30 @@
         "language_status": "detected",
         "sentiment": "positive",
         "sentiment_score": 0.9419971704483032,
+        "calibrated_score": 0.864897311925888,
         "probabilities": {
           "negative": 0.014779983088374138,
           "neutral": 0.04322286322712898,
           "positive": 0.9419971704483032
         },
         "sentiment_status": "predicted",
-        "truncated": false,
+        "entities": [],
+        "emotion": "joy",
+        "emotion_scores": {
+          "anger": 0.0,
+          "fear": 0.0,
+          "joy": 0.9,
+          "sadness": 0.0,
+          "surprise": 0.0,
+          "neutral": 0.1
+        },
+        "stance": "support",
+        "is_contagion_risk": false,
+        "is_sarcastic": false,
         "pipeline_version": "langid-1.1.6_xlmt-int8-3112e85dea04_v1",
         "model_id": "onnx-community/twitter-xlm-roberta-base-sentiment-ONNX",
         "model_revision": "3112e85dea04f0019bf01282916588e3c9dd9bc8",
-        "inference_ms": 30.7
+        "inference_ms": 51.2
       }
     },
     {
@@ -150,17 +202,30 @@
         "language_status": "detected",
         "sentiment": "negative",
         "sentiment_score": 0.9506064653396606,
+        "calibrated_score": 0.9530761420726777,
         "probabilities": {
           "negative": 0.9506064653396606,
           "neutral": 0.039163749665021896,
           "positive": 0.010229699313640594
         },
         "sentiment_status": "predicted",
-        "truncated": false,
+        "entities": [],
+        "emotion": "sadness",
+        "emotion_scores": {
+          "anger": 0.156,
+          "fear": 0.065,
+          "joy": 0.0,
+          "sadness": 0.649,
+          "surprise": 0.0,
+          "neutral": 0.13
+        },
+        "stance": "oppose",
+        "is_contagion_risk": false,
+        "is_sarcastic": false,
         "pipeline_version": "langid-1.1.6_xlmt-int8-3112e85dea04_v1",
         "model_id": "onnx-community/twitter-xlm-roberta-base-sentiment-ONNX",
         "model_revision": "3112e85dea04f0019bf01282916588e3c9dd9bc8",
-        "inference_ms": 42.03
+        "inference_ms": 45.06
       }
     },
     {
@@ -175,17 +240,30 @@
         "language_status": "detected",
         "sentiment": "neutral",
         "sentiment_score": 0.8322674036026001,
+        "calibrated_score": 0.7706540334224701,
         "probabilities": {
           "negative": 0.09655119478702545,
           "neutral": 0.8322674036026001,
           "positive": 0.07118143141269684
         },
         "sentiment_status": "predicted",
-        "truncated": false,
+        "entities": [],
+        "emotion": "neutral",
+        "emotion_scores": {
+          "anger": 0.0,
+          "fear": 0.0,
+          "joy": 0.0,
+          "sadness": 0.0,
+          "surprise": 0.0,
+          "neutral": 1.0
+        },
+        "stance": "neutral",
+        "is_contagion_risk": false,
+        "is_sarcastic": false,
         "pipeline_version": "langid-1.1.6_xlmt-int8-3112e85dea04_v1",
         "model_id": "onnx-community/twitter-xlm-roberta-base-sentiment-ONNX",
         "model_revision": "3112e85dea04f0019bf01282916588e3c9dd9bc8",
-        "inference_ms": 24.44
+        "inference_ms": 34.74
       }
     },
     {
@@ -200,17 +278,30 @@
         "language_status": "detected",
         "sentiment": "positive",
         "sentiment_score": 0.9174209237098694,
+        "calibrated_score": 0.8415498775243758,
         "probabilities": {
           "negative": 0.023673132061958313,
           "neutral": 0.05890592187643051,
           "positive": 0.9174209237098694
         },
         "sentiment_status": "predicted",
-        "truncated": false,
+        "entities": [],
+        "emotion": "joy",
+        "emotion_scores": {
+          "anger": 0.0,
+          "fear": 0.0,
+          "joy": 0.875,
+          "sadness": 0.0,
+          "surprise": 0.0,
+          "neutral": 0.125
+        },
+        "stance": "support",
+        "is_contagion_risk": false,
+        "is_sarcastic": false,
         "pipeline_version": "langid-1.1.6_xlmt-int8-3112e85dea04_v1",
         "model_id": "onnx-community/twitter-xlm-roberta-base-sentiment-ONNX",
         "model_revision": "3112e85dea04f0019bf01282916588e3c9dd9bc8",
-        "inference_ms": 99.73
+        "inference_ms": 43.75
       }
     },
     {
@@ -225,17 +316,30 @@
         "language_status": "detected",
         "sentiment": "negative",
         "sentiment_score": 0.948624312877655,
+        "calibrated_score": 0.9511930972337723,
         "probabilities": {
           "negative": 0.948624312877655,
           "neutral": 0.03806553781032562,
           "positive": 0.013310209847986698
         },
         "sentiment_status": "predicted",
-        "truncated": false,
+        "entities": [],
+        "emotion": "sadness",
+        "emotion_scores": {
+          "anger": 0.33,
+          "fear": 0.052,
+          "joy": 0.0,
+          "sadness": 0.515,
+          "surprise": 0.0,
+          "neutral": 0.103
+        },
+        "stance": "oppose",
+        "is_contagion_risk": false,
+        "is_sarcastic": false,
         "pipeline_version": "langid-1.1.6_xlmt-int8-3112e85dea04_v1",
         "model_id": "onnx-community/twitter-xlm-roberta-base-sentiment-ONNX",
         "model_revision": "3112e85dea04f0019bf01282916588e3c9dd9bc8",
-        "inference_ms": 74.18
+        "inference_ms": 51.68
       }
     },
     {
@@ -250,17 +354,30 @@
         "language_status": "detected",
         "sentiment": "neutral",
         "sentiment_score": 0.7610464692115784,
+        "calibrated_score": 0.7029941457509994,
         "probabilities": {
           "negative": 0.03708295896649361,
           "neutral": 0.7610464692115784,
           "positive": 0.20187054574489594
         },
         "sentiment_status": "predicted",
-        "truncated": false,
+        "entities": [],
+        "emotion": "neutral",
+        "emotion_scores": {
+          "anger": 0.0,
+          "fear": 0.0,
+          "joy": 0.0,
+          "sadness": 0.0,
+          "surprise": 0.0,
+          "neutral": 1.0
+        },
+        "stance": "neutral",
+        "is_contagion_risk": false,
+        "is_sarcastic": false,
         "pipeline_version": "langid-1.1.6_xlmt-int8-3112e85dea04_v1",
         "model_id": "onnx-community/twitter-xlm-roberta-base-sentiment-ONNX",
         "model_revision": "3112e85dea04f0019bf01282916588e3c9dd9bc8",
-        "inference_ms": 32.56
+        "inference_ms": 39.63
       }
     },
     {
@@ -270,18 +387,35 @@
         "text": "आपकी मदद के लिए बहुत धन्यवाद। आपने बहुत अच्छा काम किया।"
       },
       "actual": {
-        "language": "und",
-        "language_score": 0.5226380915160568,
-        "language_status": "uncertain",
-        "sentiment": null,
-        "sentiment_score": null,
-        "probabilities": {},
-        "sentiment_status": "unsupported_language",
-        "truncated": false,
+        "language": "hi",
+        "language_score": 0.4767447635807784,
+        "language_status": "detected",
+        "sentiment": "positive",
+        "sentiment_score": 0.8273425102233887,
+        "calibrated_score": 0.7559753847122191,
+        "probabilities": {
+          "negative": 0.0701671689748764,
+          "neutral": 0.10249024629592896,
+          "positive": 0.8273425102233887
+        },
+        "sentiment_status": "predicted",
+        "entities": [],
+        "emotion": "joy",
+        "emotion_scores": {
+          "anger": 0.0,
+          "fear": 0.0,
+          "joy": 0.875,
+          "sadness": 0.0,
+          "surprise": 0.0,
+          "neutral": 0.125
+        },
+        "stance": "support",
+        "is_contagion_risk": false,
+        "is_sarcastic": false,
         "pipeline_version": "langid-1.1.6_xlmt-int8-3112e85dea04_v1",
         "model_id": "onnx-community/twitter-xlm-roberta-base-sentiment-ONNX",
         "model_revision": "3112e85dea04f0019bf01282916588e3c9dd9bc8",
-        "inference_ms": 5.11
+        "inference_ms": 53.09
       }
     },
     {
@@ -296,17 +430,30 @@
         "language_status": "detected",
         "sentiment": "negative",
         "sentiment_score": 0.7804522514343262,
+        "calibrated_score": 0.7914296388626099,
         "probabilities": {
           "negative": 0.7804522514343262,
           "neutral": 0.1499120593070984,
           "positive": 0.06963567435741425
         },
         "sentiment_status": "predicted",
-        "truncated": false,
+        "entities": [],
+        "emotion": "sadness",
+        "emotion_scores": {
+          "anger": 0.156,
+          "fear": 0.065,
+          "joy": 0.0,
+          "sadness": 0.649,
+          "surprise": 0.0,
+          "neutral": 0.13
+        },
+        "stance": "oppose",
+        "is_contagion_risk": false,
+        "is_sarcastic": false,
         "pipeline_version": "langid-1.1.6_xlmt-int8-3112e85dea04_v1",
         "model_id": "onnx-community/twitter-xlm-roberta-base-sentiment-ONNX",
         "model_revision": "3112e85dea04f0019bf01282916588e3c9dd9bc8",
-        "inference_ms": 24.41
+        "inference_ms": 46.7
       }
     },
     {
@@ -321,17 +468,30 @@
         "language_status": "detected",
         "sentiment": "neutral",
         "sentiment_score": 0.8080188632011414,
+        "calibrated_score": 0.7476179200410842,
         "probabilities": {
           "negative": 0.04979998990893364,
           "neutral": 0.8080188632011414,
           "positive": 0.1421811729669571
         },
         "sentiment_status": "predicted",
-        "truncated": false,
+        "entities": [],
+        "emotion": "neutral",
+        "emotion_scores": {
+          "anger": 0.0,
+          "fear": 0.0,
+          "joy": 0.0,
+          "sadness": 0.0,
+          "surprise": 0.0,
+          "neutral": 1.0
+        },
+        "stance": "neutral",
+        "is_contagion_risk": false,
+        "is_sarcastic": false,
         "pipeline_version": "langid-1.1.6_xlmt-int8-3112e85dea04_v1",
         "model_id": "onnx-community/twitter-xlm-roberta-base-sentiment-ONNX",
         "model_revision": "3112e85dea04f0019bf01282916588e3c9dd9bc8",
-        "inference_ms": 21.85
+        "inference_ms": 37.41
       }
     }
   ],
