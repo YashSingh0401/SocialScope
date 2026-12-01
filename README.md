@@ -1,199 +1,197 @@
-# SocialScope — checkpoint 0.4
+# SocialScope
 
-Cloud-developed social-media intelligence backend.
+**SocialScope** is a CPU-first, offline-capable **real-time social intelligence and narrative analytics platform**. It ingests multi-platform social streams, enriches posts with multilingual NLP (English, Hindi/Devanagari, and 6+ additional languages), detects coordinated inauthentic behavior (CIB) and temporal volume spikes, builds actor interaction networks, and presents evidence-backed alerts across an interactive React analyst dashboard.
 
-## Implemented
+---
 
-PostgreSQL 17, versioned SQL migrations, canonical event validation, JSON/CSV
-import, import provenance, duplicate/conflict detection, filtered event queries,
-API liveness/readiness and OpenAPI documentation.
+## Key Capabilities
 
-Also implemented: background language detection and multilingual sentiment,
-versioned annotations, analytics API and a React dashboard with import and replay controls.
-Not implemented: authentication, embeddings/pgvector, topic or graph analysis,
-and public hosting. All bundled sample data is labelled synthetic.
+- **Multilingual NLP Pipeline (`ml/`)**
+  - **Language Identification (`ml/language/detector.py`):** `langid` 1.1.6 with a Devanagari Unicode script fallback (`hi` vs. `mr` disambiguation) and Arabic fallback, returning `und` (`insufficient_text` / `uncertain`) when confidence is low.
+  - **Sentiment Analysis (`ml/sentiment/predictor.py`):** Quantized INT8 ONNX `twitter-xlm-roberta-base-sentiment-ONNX` running locally on CPU (`~31–38 ms/post` warm latency) across `ar`, `en`, `fr`, `de`, `hi`, `it`, `es`, `pt` with temperature/bias score calibration and 256-token truncation tracking.
+  - **Emotion, Stance & Contagion Risk (`ml/emotion/predictor.py`):** Bilingual English/Hindi affective scoring with negation handling and lexical-evidence-gated `is_contagion_risk` flagging (avoiding false alarms on ordinary negative complaints).
+  - **Named Entity Recognition (`ml/ner/extractor.py`):** Deterministic multilingual extractor for `PERSON`, `ORGANIZATION`, `LOCATION`, `INFRASTRUCTURE`, `SECURITY_THREAT`, and `HASHTAG` entities with URL span exclusion and multi-word Title-Case phrase priority.
+- **Topic Clustering & Labeling (`ml/embeddings/`, `ml/topics/`)**
+  - Deterministic L2-normalized TF-IDF + `TruncatedSVD` embeddings (`TextEmbedder`) with English/Hindi stop words and Devanagari-safe tokenization.
+  - Agglomerative cosine clustering (`TopicClusterer`) and clean keyword/exemplar labeling (`TopicLabeler`) that strips URLs and `@mentions`.
+- **Temporal Trend Radar (`ml/trends/detector.py`)**
+  - Outlier-resistant EWMA baseline tracking and Z-score anomaly detection that preserves baseline stability across multi-period and plateau surges.
+- **Network Graph, CIB & Attention Scoring (`graph/`, `ml/attention/`, `ml/audience/`)**
+  - Directed actor interaction graphs (`networkx`) with PageRank, betweenness centrality, and community partitioning serialized for Cytoscape.js.
+  - Coordinated Inauthentic Behavior (`CIBDetector`) checking cross-actor copypasta and synchronized posting windows.
+  - Composite 0–100 `AttentionEngine` threat scoring with Patient Zero attribution and evidence dossiers.
+- **FastAPI Backend & Authenticated Workspaces (`backend/`)**
+  - Versioned `/v1` workspace-scoped API with session authentication, RBAC (`viewer`, `analyst`, `admin`), workspace invites, rate limiting, cursor-paginated evidence queries, and async report exports.
+  - Durable lease-based background workers (`scripts/replay_worker.py`, `scripts/nlp_worker.py`, `scripts/analytics_worker.py`) backed by PostgreSQL 17.
+- **17-Screen Analyst Dashboard (`frontend/`)**
+  - React 19 + Vite + Cytoscape.js UI covering Overview, Trend Radar, Topic Explorer, Narrative Timeline, Audience, Network, Alerts, Investigations, Reports, Sources & Replay, Platform Comparison, and 6 per-platform views (Reddit, YouTube, Telegram, X, Instagram, Facebook). Works both against the live FastAPI backend and in Standalone Demo mode.
 
-## Cloud execution
+---
 
-Run from this project root with Python 3.11+:
+## Project Structure
+
+```text
+SocialScope/
+├── backend/
+│   ├── app/
+│   │   ├── api/            # FastAPI routers (/v1, analytics, datasets, events, replays)
+│   │   ├── db/migrations/  # Versioned PostgreSQL schema migrations (001–006)
+│   │   ├── schemas/        # CanonicalEvent Pydantic validation
+│   │   └── services/       # Auth, datasets, exports, investigations, snapshots, rate limits
+├── connectors/             # Live & batch normalizers (Reddit, YouTube, Telegram, CSV/JSON)
+├── data/
+│   ├── samples/            # Synthetic checks, live YouTube sample, ML benchmark suite
+│   └── schemas/            # JSON Schema for CanonicalEvent
+├── docs/
+│   ├── experiments/        # Smoke check & comprehensive ML evaluation JSON/MD reports
+│   └── fixtures/           # Pilot platform fixtures & OpenAPI v1 spec
+├── frontend/               # React 19 + Vite + Cytoscape.js analyst workspace
+├── graph/                  # NetworkX interaction graph builder & Cytoscape serializer
+├── ml/                     # Language, sentiment, emotion, NER, embeddings, topics, trends, attention, audience, evaluation
+├── pipelines/              # Background NLP & durable snapshot analytics pipelines
+├── scripts/                # CLI workers, DB setup/migrations, dataset import, live ingestion, ML evals
+└── tests/                  # Unit (tests/unit), API (tests/api), and DB integration (tests/integration) suites
+```
+
+---
+
+## Quickstart
+
+### 1. Prerequisites
+- **Python 3.11+**
+- **Node.js 18+** (for the React/Vite dashboard)
+- **PostgreSQL 14–17** (optional for Standalone Demo mode; required for persistence, workers, and `/v1` workspaces)
+
+### 2. Install Dependencies & Download ML Weights
 
 ```bash
-python3 -m pip install -r requirements.txt
-python3 -m scripts.setup_cloud_postgres
-python3 -m scripts.download_models
+python -m venv .venv
+# Windows PowerShell:
+.\.venv\Scripts\Activate.ps1
+# Linux / macOS:
+# source .venv/bin/activate
+
+pip install -r requirements.txt
+python -m scripts.download_models
+```
+
+This downloads the quantized ONNX sentiment model artifacts (`config.json`, `tokenizer.json`, `model_quantized.onnx`) into `.runtime/models/sentiment/`.
+
+### 3. Build or Run the Frontend
+
+```bash
 npm ci --prefix frontend
 npm run build --prefix frontend
-python3 -m scripts.run_with_db python3 -m unittest discover -s tests -v
-python3 -m scripts.run_with_db python3 -m scripts.smoke_test
-python3 -m scripts.run_with_db python3 -m scripts.serve
 ```
 
-The setup helper targets this Debian 13 amd64 environment and checks package
-SHA256 digests against Debian's HTTPS index. It extracts PostgreSQL into the sibling
-`pg-runtime` directory and reuses system libraries. For other hosts install PostgreSQL
-normally and set `PG_BINDIR`; optionally set `PG_LIBDIR` for shared libraries.
-
-`run_with_db` initializes a password-protected cluster on loopback port 55432,
-applies migrations, runs the command, then stops PostgreSQL. Set `PGPORT` if needed.
-Generated credentials and data live in `.runtime`, excluded from Git and archives.
-Data survives server restarts within this workspace. Re-import saved datasets after
-workspace recreation. Only one wrapper may use the cluster at a time.
-
-For an existing PostgreSQL server, set `DATABASE_URL` externally and run:
+For active UI development with hot reload (proxies `/analytics`, `/events`, `/replays`, and `/ready` to `http://127.0.0.1:8000`):
 
 ```bash
-python3 -m scripts.migrate
-python3 -m scripts.import_dataset data/samples/synthetic_events.json --dataset-name synthetic-foundation
-python3 -m scripts.serve
+npm run dev --prefix frontend
+# Open http://127.0.0.1:5173/
 ```
 
-`.env` is not loaded automatically. Localhost refers to the cloud workspace, not the
-user's laptop. The API has no authentication yet and is for local development only.
+### 4. Run the Application
 
-## API
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | /health | Process liveness |
-| GET | /ready | Database and events-table readiness |
-| POST | /events/import | Import a named batch |
-| GET | /events/query | Filter stored events |
-| GET | /docs | Interactive API documentation |
-
-Import body: `{"dataset_name":"example","events":[...]}`. Events follow
-`data/schemas/event.schema.json`. Batch limit: 1,000 events. File limit: 10 MiB.
-CSV nested columns (`engagement`, `interactions`, `hashtags`, `urls`) contain JSON
-strings; blank optional cells are omitted.
-
-The entire batch is validated before writes. Event writes and provenance commit
-in one transaction. Reports include received, inserted, duplicates and conflicts.
-Identical `(platform, source_id)` records are skipped; changed content is flagged
-as a conflict without overwriting the original. Source IDs must be stable and
-namespaced by dataset when using the generic `dataset` platform.
-
-Queries support `platform`, `language`, `since` (inclusive), `until` (exclusive),
-`limit` (1–500) and `offset`. Times require explicit timezones. Results are ordered
-by timestamp then event ID. Cursor pagination and explicit source-update handling
-remain future work.
-
-## Structure and next steps
-
-`backend`: API, schemas, services and migrations. `connectors`: dataset parsing.
-`scripts`: setup, migrations, import and live checks. `tests`: unit/API/isolated
-PostgreSQL integration tests. `data`: synthetic samples and schema. `docs`: decisions.
-
-`frontend` contains the React dashboard; `ml` and `pipelines` contain background
-NLP inference. `graph` remains a placeholder.
-
-Next: independent model evaluation, embeddings, topic and graph analysis.
-
-
-## Live Ingestion Connectors (Reddit, YouTube, Telegram)
-
-SocialScope includes real-time connectors in `connectors/` to stream and normalize live social data into `CanonicalEvent` structures:
-
-* **Reddit (`connectors/reddit.py`)**: Fetches new subreddit posts, search queries, scores, and comment counts using free developer OAuth (`REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET`).
-* **YouTube (`connectors/youtube.py`)**: Queries video discussions and comment threads using the free Google Cloud Data API v3 (`YOUTUBE_API_KEY`), with a zero-auth public channel RSS fallback.
-* **Telegram (`connectors/telegram.py`)**: Pulls public broadcasts and bot updates (`TELEGRAM_BOT_TOKEN`) or public channel previews.
-
-Run live ingestion via CLI:
+**Option A — Standalone / Demo Mode (no database required):**
 
 ```bash
-# Ingest YouTube channel updates
+python -m scripts.serve
+# Dashboard & API: http://127.0.0.1:8000
+# Health check:    http://127.0.0.1:8000/health
+```
+
+**Option B — With Local Managed PostgreSQL (`scripts.run_with_db`):**
+
+```bash
+# Optional on Debian cloud workspace: python -m scripts.setup_cloud_postgres
+python -m scripts.run_with_db python -m scripts.serve
+```
+
+**Option C — With External PostgreSQL (`DATABASE_URL`):**
+
+```bash
+# Set DATABASE_URL in .env or shell environment
+python -m scripts.migrate
+python -m scripts.import_dataset data/samples/synthetic_events.json --dataset-name synthetic-foundation
+python -m scripts.serve
+```
+
+When `DATABASE_URL` is set, `scripts.serve` automatically starts the API along with `scripts.replay_worker`, `scripts.nlp_worker`, and `scripts.analytics_worker`.
+
+---
+
+## Live Ingestion & Historical Replay
+
+Ingest live public data via CLI connectors (`connectors/`):
+
+```bash
+# YouTube channel feed (zero-auth RSS mode or YOUTUBE_API_KEY)
 python -m scripts.ingest_live --platform youtube --target UC_x5XG1OV2P6uZZ5FSM9Ttw --mode rss --limit 15 --output-json data/samples/live_youtube.json
 
-# Ingest live subreddit posts (requires free REDDIT_CLIENT_ID & SECRET in .env)
+# Reddit (requires REDDIT_CLIENT_ID & REDDIT_CLIENT_SECRET in .env)
 python -m scripts.ingest_live --platform reddit --target cybersecurity --limit 25 --save-db
 
-# Ingest from Telegram bot
+# Telegram (requires TELEGRAM_BOT_TOKEN or public channel mode)
 python -m scripts.ingest_live --platform telegram --target news_updates --mode bot --limit 20 --api-url http://127.0.0.1:8000
 ```
 
-## Historical replay (0.3)
+Historical replay (`POST /replays`) streams timestamp-ordered snapshots into PostgreSQL at configurable speed (`speed` multiplier or `immediate: true`) with pause, resume, and cancel controls.
 
-Replay snapshots the validated input into PostgreSQL, sorts by original UTC event
- time (stable input order for ties), and ingests one due event per transaction.
-Original timestamps stay unchanged. Progress, import provenance and event writes
-commit atomically; a worker interruption rolls back unfinished work.
+---
 
-```bash
-python3 -m scripts.run_with_db python3 -m scripts.smoke_replay
-python3 -m scripts.run_with_db python3 -m scripts.serve
-```
+## ML Evaluation & Benchmarks
 
-`serve` runs the API, NLP worker and independent replay worker together. Creating a replay
-through the API alone queues it; a worker must be running for progress to advance.
-
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| POST | /replays | Create snapshot and queue job |
-| GET | /replays/{id} | Status, counts, due time and virtual event time |
-| POST | /replays/{id}/pause | Stop scheduling after the current transaction |
-| POST | /replays/{id}/resume | Continue with remaining inter-event delay |
-| POST | /replays/{id}/cancel | Stop remaining items; keep committed data |
-
-Create body uses `dataset_name`, `events`, optional `speed` (default 1), and
-`immediate` (default false). At speed 60, a historical gap of 120 seconds plays
-in 2 seconds. Immediate mode removes delays. The first event is due immediately.
-The batch limit is 1,000 events, matching import validation.
-
-CLI equivalents for a separately configured DATABASE_URL:
+Run the NLP smoke check and full ML evaluation suite:
 
 ```bash
-python3 -m scripts.create_replay data/samples/synthetic_replay.json --dataset-name synthetic-demo --speed 60
-python3 -m scripts.replay_worker
+# 12-sample bilingual EN/HI smoke check -> docs/experiments/nlp_smoke_results.json
+python -m scripts.evaluate_nlp
+
+# Comprehensive ML benchmark -> docs/experiments/ml_comprehensive_evaluation.json
+python -m ml.evaluation.experiment_runner
 ```
 
-Worker options: `--max-events N` stops after N commits; `--idle-timeout N` exits
-after N seconds without a due event. Idle timeout is a development option, not a
-completion guarantee: future scheduled jobs may still remain.
+Latest verified benchmark results (`docs/experiments/ml_comprehensive_evaluation.json` & `tests/unit`):
+- **Smoke Check (`nlp_synthetic_checks.json`, 12 EN/HI samples):** `100.0%` language accuracy, `100.0%` sentiment accuracy, `1.0000` macro F1, `31.48 ms` warm mean latency.
+- **Multilingual Benchmark (`ml_benchmark_suite.json`, 20 cases across `en`, `hi`, `es`, `fr`, `ar`, `und`):** `100.0%` language accuracy, `94.74%` sentiment accuracy (`0.9568` macro F1), `0.1175` Brier score, `0.0879` ECE, `37.49 ms` warm mean latency.
+- **Contagion Risk Detection:** `1.0000` F1 (`0` false positives on mundane complaints).
+- **NER Extraction:** `1.0000` F1 across benchmark cases (`0` URL leaks).
+- **Topic Clustering & Labeling:** `5` clean EN/HI clusters (`0.1689` silhouette, `0` URL-leak clusters on both benchmark suite and `live_youtube.json`).
+- **Trend Spike Detection:** `1.0000` precision / `1.0000` recall / `1.0000` F1 across sudden, sustained, and plateau spike scenarios.
 
-Status transitions: queued/running -> paused -> running -> completed;
-queued/running/paused -> cancelled. Repeating an applicable control is idempotent.
-Completed/cancelled jobs cannot restart; create a new replay instead. Replaying
-identical source IDs uses normal duplicate detection and does not duplicate events.
+---
 
-Downtime differs from pause: overdue events catch up when the worker restarts.
-Explicit pause preserves the remaining delay. Multiple workers use row locks to
-avoid advancing the same job concurrently. Database connectivity failures retry;
-other unexpected failures stop the worker for diagnosis with its cursor preserved.
+## API Overview
 
-Replay is a feed into the shared event store, not an isolated simulation database.
-Previously imported events remain visible in general event queries. Future ML
-backtests must restrict inputs by replay position/virtual time to avoid lookahead.
-No job deletion, automatic dead-letter handling or speed changes mid-run yet.
+Interactive OpenAPI docs are available at `/docs` when the backend is running.
 
+### System
+- `GET /health` — Process liveness check
+- `GET /ready` — PostgreSQL schema readiness check
 
-## Language, sentiment and dashboard (0.4)
+### Authenticated Workspace API (`/v1`)
+- **Auth & Workspaces:** `POST /v1/auth/register`, `POST /v1/auth/session`, `DELETE /v1/auth/session`, `GET /v1/auth/me`, `GET/POST /v1/workspaces`, `POST /v1/workspaces/{wid}/invites`, `POST /v1/invites/{token}/accept`
+- **Datasets & Jobs:** `GET/POST /v1/workspaces/{wid}/datasets`, `POST /v1/workspaces/{wid}/datasets/{dataset_id}/versions/imports`, `GET /v1/workspaces/{wid}/jobs/{job_id}`, `POST /v1/workspaces/{wid}/jobs/{job_id}/cancel`
+- **Analytics & Evidence:** Workspace-scoped overview, cursor-paginated evidence, topics, trends, network, alerts, platform views, investigations/decisions, and async report exports.
 
-After building the frontend, `scripts.serve` serves the dashboard at
-http://127.0.0.1:8000 in the cloud workspace. It starts both workers. Imports
-appear immediately; annotations appear as the NLP worker processes events.
-The dashboard refreshes every five seconds and offers filters, an event explorer,
-JSON import and historical replay controls. Sample loading is explicitly synthetic.
-This is a development application, not a permanently hosted public website.
+### Local / Legacy Routes (`ALLOW_LEGACY_ROUTES=true`)
+- **Events:** `POST /events/import`, `GET /events/query`
+- **Datasets & Jobs:** `GET/POST /datasets`, `GET /datasets/{dataset_id}`, `POST /datasets/{dataset_id}/versions/imports`, `GET /jobs/{job_id}`, `POST /jobs/{job_id}/cancel`
+- **Replays:** `GET/POST /replays`, `GET /replays/{replay_id}`, `POST /replays/{replay_id}/{pause|resume|cancel}`
+- **Analytics:** `GET /analytics/overview`, `GET /analytics/events`, `GET /analytics/topics`, `GET /analytics/trends`, `GET /analytics/network`, `GET /analytics/alerts`, `GET /analytics/audience`, `GET /analytics/narrative`, `GET /analytics/sources`, `GET /analytics/compare`, `GET /analytics/platforms/{platform}`, `GET/POST /analytics/investigations`, `GET /analytics/reports/{alert_id}`
 
-Additional endpoints: `GET /analytics/overview`, `GET /analytics/events`, and
-`GET /replays`. Analytics filters use detected language, not source metadata.
-Original text, supplied language and timestamps remain unchanged. Annotations
-are idempotent per event and pipeline version. Failed inference rolls back and
-leaves the event pending; unexpected worker failures stop the supervisor.
+---
+
+## Testing
 
 ```bash
-python3 -m scripts.evaluate_nlp
-# With DATABASE_URL configured: drain pending events once
-python3 -m scripts.nlp_worker --once
+# Fast offline unit tests (46 tests covering ML, graph, connectors, datasets, events)
+python -m unittest discover -s tests/unit -v
+
+# API tests (requires PostgreSQL / DATABASE_URL)
+python -m unittest discover -s tests/api -v
+
+# Isolated DB integration tests (uses run_with_db or DATABASE_URL)
+python -m scripts.run_with_db python -m unittest discover -s tests/integration -v
 ```
-
-See [NLP implementation and limitations](docs/NLP.md). Model binaries, credentials,
-database files and frontend build outputs are excluded from Git. A fresh clone
-needs the model download and frontend build above. Tests use temporary databases;
-the real-model integration test skips if model weights are absent.
-
-## Managed cloud preview
-
-After installing dependencies, downloading models and building the frontend, run
-`sites-preview start /absolute/path/to/SocialScope` where the managed preview CLI
-is available. The root dev script starts PostgreSQL, API and workers together.
-Use the exact URL returned by the preview service. This preview is temporary.
-See `docs/VERIFICATION_v0.4.md` for the latest checks.
