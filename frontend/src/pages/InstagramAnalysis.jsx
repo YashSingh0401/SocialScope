@@ -1,233 +1,109 @@
-import React, { useState } from 'react';
+import React from 'react';
 import ScreenCard from '../components/ScreenCard';
+import { usePlatformData } from '../hooks/usePlatformData';
+import { useFilters } from '../context/FilterContext';
 
-export default function InstagramAnalysis({ onNavigate }) {
-  const [selectedFormat, setSelectedFormat] = useState('all');
-  const [selectedItemId, setSelectedItemId] = useState('ig-01');
+export default function InstagramAnalysis({ workspaceId, queryString, onNavigate }) {
+  const { datasetVersion, dateRange } = useFilters();
+  const { data, loading, error } = usePlatformData(workspaceId, 'instagram', queryString);
 
-  const mediaItemsCount = 38;
-  const collectedCommentsCount = 490;
-  const taggedItemsCount = 24;
+  const metrics = data?.metrics || {};
+  const formats = data?.formats_breakdown || [];
+  const hashtags = data?.caption_hashtags || [];
 
-  const formats = [
-    { format: 'Carousel', commentVolume: 240, mediaCount: 14, share: '49%' },
-    { format: 'Reel (Video)', commentVolume: 190, mediaCount: 16, share: '39%' },
-    { format: 'Single Image', commentVolume: 60, mediaCount: 8, share: '12%' }
-  ];
-
-  const captionHashtags = [
-    { tag: '#breakingnews', count: 28, sentiment: '74% Negative' },
-    { tag: '#cityblackout', count: 22, sentiment: '80% Negative' },
-    { tag: '#safetyfirst', count: 18, sentiment: '65% Neutral' },
-    { tag: '#verified', count: 15, sentiment: '88% Positive' },
-    { tag: '#powergrid', count: 12, sentiment: '70% Negative' }
-  ];
-
-  const mediaPosts = [
-    {
-      id: 'ig-01',
-      format: 'Carousel',
-      account: '@daily_city_brief',
-      caption: '🚨 Is the power grid safe today? Swipe through for emergency hotline numbers and reports from Sector 4.',
-      captionSentiment: 'Neutral (Informative)',
-      commentsCount: 142,
-      commentSentiment: '78% Negative',
-      hasThumbnail: false,
-      sampleComments: [
-        { author: 'ananya_m', text: 'Lights were out in my colony for 10 mins, is it connected?', sentiment: 'Negative' },
-        { author: 'vikram_singh', text: 'Official handles posted that power is 100% fine. Check facts!', sentiment: 'Positive' }
-      ]
-    },
-    {
-      id: 'ig-02',
-      format: 'Reel (Video)',
-      account: '@citizen_reporter_v',
-      caption: 'Live outside the Sector 4 substation! Lights are fully on, transformers humming normally. Stop spreading copypasta.',
-      captionSentiment: 'Positive (Debunking)',
-      commentsCount: 118,
-      commentSentiment: '82% Positive',
-      hasThumbnail: false,
-      sampleComments: [
-        { author: 'ground_truth_india', text: 'Thank you for showing the real ground reality!', sentiment: 'Positive' }
-      ]
-    },
-    {
-      id: 'ig-03',
-      format: 'Single Image',
-      account: '@state_disaster_update',
-      caption: 'Emergency helpline directory for all power transmission inquiries. Available 24x7.',
-      captionSentiment: 'Neutral (Official Directory)',
-      commentsCount: 42,
-      commentSentiment: '60% Neutral',
-      hasThumbnail: false,
-      sampleComments: [
-        { author: 'rohit_kumar', text: 'Called the number, they confirmed power is stable.', sentiment: 'Neutral' }
-      ]
-    }
-  ];
-
-  const filteredMedia = mediaPosts.filter((m) => {
-    if (selectedFormat === 'all') return true;
-    return m.format.toLowerCase().includes(selectedFormat.toLowerCase());
-  });
-
-  const currentItem = mediaPosts.find((m) => m.id === selectedItemId) || mediaPosts[0];
-
-  const evidenceRows = filteredMedia.map((m) => ({
+  const evidenceRows = (data?.evidence_list || []).map((ev) => ({
     cells: [
-      <strong key="1" style={{ color: '#142838' }}>{m.caption.slice(0, 60)}…</strong>,
-      <span key="2" className="platform-pill instagram">{m.format}</span>,
-      <span key="3">
-        <strong>{m.commentSentiment}</strong> ({m.commentsCount} comments) · Caption: <em>{m.captionSentiment}</em>
-      </span>
+      <div key="1">
+        <strong style={{ color: 'var(--color-navy-heading)', display: 'block' }}>{ev.media_item}</strong>
+        <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Text-only media card: {ev.caption_excerpt}</span>
+      </div>,
+      <span key="2" className="platform-pill instagram">{ev.format}</span>,
+      <span key="3" className="tabular-nums">
+        Caption: {ev.caption_sentiment || 'Observed'} · Comments: {ev.comment_sentiment} ({ev.comments_count})
+      </span>,
     ],
-    id: m.id
   }));
 
   const primaryContent = (
     <div>
       <div className="section-headline-row">
-        <div>
-          <h4 className="section-headline">Comments by media format</h4>
-          <span style={{ fontSize: '12px', color: '#64748b' }}>
-            Carousel posts drive 49% of all discussion comments in this topic.
-          </span>
-        </div>
-        <div className="view-controls">
-          {['all', 'Carousel', 'Reel (Video)', 'Single Image'].map((fmt) => (
-            <button
-              key={fmt}
-              type="button"
-              className={`btn-toggle-view ${selectedFormat === fmt ? 'active' : ''}`}
-              onClick={() => setSelectedFormat(fmt)}
-            >
-              {fmt === 'all' ? 'All Formats' : fmt}
-            </button>
-          ))}
-        </div>
+        <h4 className="section-headline">Media formats & separated sentiment</h4>
       </div>
-
-      {/* Format Comparison Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', marginBottom: '16px' }}>
-        {formats.map((f, idx) => (
-          <div
-            key={idx}
-            style={{
-              padding: '12px',
-              background: '#ffffff',
-              border: '1px solid var(--color-border)',
-              borderRadius: '6px'
-            }}
-          >
-            <span style={{ fontSize: '12px', color: '#64748b' }}>{f.format}</span>
-            <div style={{ fontSize: '20px', fontWeight: 700, color: '#142838', margin: '4px 0' }}>
-              {f.commentVolume} comments
-            </div>
-            <small style={{ color: '#007a78', fontWeight: 600 }}>{f.share} of discussion ({f.mediaCount} items)</small>
-          </div>
-        ))}
-      </div>
-
-      {/* Media Item Detail & Text Card Fallback */}
-      <div style={{ padding: '16px', background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '6px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span className="platform-pill instagram">{currentItem.format}</span>
-            <strong style={{ fontSize: '13.5px', color: '#142838' }}>{currentItem.account}</strong>
-          </div>
-          <span className="badge-status ready">{currentItem.commentsCount} comments</span>
+      {!loading && (data?.eligible_count ?? 0) === 0 ? (
+        <div className="empty-data-state" style={{ padding: '24px' }}>
+          <div className="empty-data-title">No Instagram records in selected scope</div>
+          <p className="empty-data-desc">Import Instagram media and comment records into this dataset version.</p>
+          <button type="button" className="btn-secondary btn-small" onClick={() => onNavigate('/sources')}>
+            Open Sources & Jobs
+          </button>
         </div>
-
-        {/* Text card fallback for missing thumbnail (per design spec) */}
-        <div style={{ padding: '12px', background: 'var(--color-bg-subtle)', borderRadius: '4px', border: '1px dashed #cbd5e1', marginBottom: '12px' }}>
-          <div style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', marginBottom: '4px' }}>
-            [Text Card Fallback — Media Asset Not Cached]
-          </div>
-          <p style={{ margin: 0, fontSize: '13px', color: '#1e293b', fontStyle: 'italic' }}>
-            "{currentItem.caption}"
-          </p>
+      ) : (
+        <div className="evidence-table-container">
+          <table className="evidence-table" aria-label="Instagram formats table">
+            <thead>
+              <tr>
+                <th>Format</th>
+                <th>Media Items</th>
+                <th>Comment Volume</th>
+                <th>Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              {formats.map((f, i) => (
+                <tr key={i}>
+                  <td><strong>{f.format}</strong></td>
+                  <td className="tabular-nums">{f.media_count}</td>
+                  <td className="tabular-nums">{f.comment_volume}</td>
+                  <td className="tabular-nums">{f.share}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-
-        {/* Caption vs Comment Sentiment Separation */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px', fontSize: '12px', marginBottom: '12px' }}>
-          <div style={{ padding: '8px 10px', background: '#f8fafc', borderRadius: '4px' }}>
-            <span style={{ color: '#64748b' }}>Caption Sentiment:</span>
-            <div style={{ fontWeight: 600, color: '#0f172a' }}>{currentItem.captionSentiment}</div>
-          </div>
-          <div style={{ padding: '8px 10px', background: '#f8fafc', borderRadius: '4px' }}>
-            <span style={{ color: '#64748b' }}>Comment Sentiment Distribution:</span>
-            <div style={{ fontWeight: 600, color: '#b91c1c' }}>{currentItem.commentSentiment}</div>
-          </div>
-        </div>
-
-        {/* Sample Comments */}
-        <strong style={{ fontSize: '11.5px', color: '#142838', textTransform: 'uppercase' }}>Sample Comments in Selection</strong>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '6px' }}>
-          {currentItem.sampleComments.map((cm, idx) => (
-            <div key={idx} style={{ padding: '6px 10px', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '4px', fontSize: '12px' }}>
-              <code>{cm.author}</code>: "{cm.text}"
-            </div>
-          ))}
-        </div>
-      </div>
+      )}
     </div>
   );
 
   const inspectorContent = (
-    <div className="inspector-panel">
-      <div className="section-headline-row">
-        <h4 className="section-headline">Caption hashtags</h4>
-      </div>
-      <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 8px 0' }}>
-        Extracted hashtags from post captions.
-      </p>
-
-      <div className="ranking-list">
-        {captionHashtags.map((h, idx) => (
-          <div key={idx} className="ranking-item" style={{ cursor: 'default' }}>
-            <div className="ranking-title-row">
-              <span className="ranking-name" style={{ color: 'var(--color-teal)' }}>{h.tag}</span>
-              <span className="ranking-metric">{h.count} posts</span>
-            </div>
-            <div className="ranking-sub">
-              Audience Sentiment Correlation: <strong>{h.sentiment}</strong>
-            </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      <h4 className="section-headline">Caption hashtags</h4>
+      {hashtags.map((h, i) => (
+        <div key={i} className="inspector-box">
+          <strong>{h.tag}</strong>
+          <div className="tabular-nums" style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '4px' }}>
+            {h.count} posts · {h.sentiment}
           </div>
-        ))}
-      </div>
-
-      <div style={{ padding: '10px', background: 'var(--color-bg-subtle)', borderRadius: '4px', border: '1px solid var(--color-border)', fontSize: '11.5px', color: '#475569' }}>
-        <strong>Compliance Notice:</strong> Account-only private insights (impressions/saves) are hidden unless explicitly authenticated via Graph API.
-      </div>
+        </div>
+      ))}
     </div>
   );
 
   return (
     <div className="screen-container">
-      <header className="screen-header">
+      <div className="screen-header">
         <div className="screen-route-meta">
           <span className="route-pill">/platforms/instagram</span>
-          <span className="section-kicker">Platform Intelligence</span>
+          <span className="section-kicker">Platform Slice</span>
         </div>
-        <h1 className="screen-title">Instagram analysis</h1>
-        <p className="screen-question">Which media formats and captions are associated with changes in comment sentiment?</p>
-      </header>
+        <h1 className="screen-title">Instagram Analysis</h1>
+        <p className="screen-subtitle">Media format comparison with separated caption vs. comment sentiment and text-only cards.</p>
+      </div>
 
       <ScreenCard
-        scopeFilters={['Account: All Monitored Handles', `Format: ${selectedFormat.toUpperCase()}`, 'Hashtag: #breakingnews']}
+        scopeFilters={[`Platform: Instagram`, `Version: ${datasetVersion}`, `Window: ${dateRange}`]}
+        coverageLabel={`${data?.annotated_count ?? 0} / ${data?.eligible_count ?? 0} annotated`}
+        errorNotice={error}
+        isLoading={loading}
         metricCards={[
-          { label: 'Media items', value: mediaItemsCount, sub: 'Carousels, Reels, Images' },
-          { label: 'Collected comments', value: collectedCommentsCount, sub: 'Extracted comment texts' },
-          { label: 'Tagged items', value: taggedItemsCount, sub: 'Entity-tagged posts' }
+          { label: 'Media items', value: metrics.media_items ?? 0, sub: 'text-only fallback supported' },
+          { label: 'Collected comments', value: metrics.collected_comments ?? 0, sub: 'separated from captions' },
+          { label: 'Tagged items', value: metrics.tagged_items ?? 0, sub: 'caption hashtags' },
         ]}
         primaryContent={primaryContent}
         inspectorContent={inspectorContent}
-        evidenceColumns={['Media item', 'Format', 'Comment sentiment']}
+        evidenceColumns={['Text-Only Media Card', 'Format', 'Caption vs Comment Sentiment']}
         evidenceRows={evidenceRows}
-        evidenceTitle="Instagram Media & Sentiment Evidence"
-        onRowClick={(row) => {
-          if (row.id) setSelectedItemId(row.id);
-        }}
+        evidenceTitle="Instagram media evidence"
       />
     </div>
   );

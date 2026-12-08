@@ -1,0 +1,125 @@
+{
+  "experiment": "Attention Ranking vs Growth-Only vs Volume Baseline",
+  "generated_at": "2026-12-01T14:34:36Z",
+  "pipeline_version": "langid-1.1.6_xlmt-int8-3112e85dea04_v1",
+  "model_id": "onnx-community/twitter-xlm-roberta-base-sentiment-ONNX",
+  "model_revision": "3112e85dea04f0019bf01282916588e3c9dd9bc8",
+  "hardware": {
+    "python": "3.13.7",
+    "machine": "AMD64",
+    "provider": "CPU"
+  },
+  "pilot_ranking_ablation": {
+    "held_out_candidates_count": 12,
+    "k": 10,
+    "volume_baseline": {
+      "precision_at_10": 0.5,
+      "alerts_reviewed": 10,
+      "mean_detection_delay_min": 13,
+      "false_alerts": [
+        {
+          "window_id": "test_09",
+          "topic": "Sports match highlights",
+          "score": 95
+        },
+        {
+          "window_id": "test_03",
+          "topic": "Hardware giveaway megathread",
+          "score": 85
+        },
+        {
+          "window_id": "test_05",
+          "topic": "Consumer GPU pricing thread",
+          "score": 64
+        }
+      ]
+    },
+    "growth_only": {
+      "precision_at_10": 0.7,
+      "alerts_reviewed": 10,
+      "false_alerts": [
+        {
+          "window_id": "test_09",
+          "topic": "Sports match highlights",
+          "score": 0.4
+        },
+        {
+          "window_id": "test_05",
+          "topic": "Consumer GPU pricing thread",
+          "score": 0.3
+        },
+        {
+          "window_id": "test_03",
+          "topic": "Hardware giveaway megathread",
+          "score": 0.25
+        }
+      ]
+    },
+    "attention_ranker": {
+      "precision_at_10": 0.7,
+      "alerts_reviewed": 10,
+      "mean_detection_delay_min": 15.3,
+      "score_stdev": 30.44,
+      "false_alerts": [
+        {
+          "window_id": "test_09",
+          "topic": "Sports match highlights",
+          "score": 12
+        },
+        {
+          "window_id": "test_05",
+          "topic": "Consumer GPU pricing thread",
+          "score": 8
+        },
+        {
+          "window_id": "test_03",
+          "topic": "Hardware giveaway megathread",
+          "score": 5
+        }
+      ]
+    },
+    "release_decision": "SERVE_ATTENTION_RANKER"
+  },
+  "sentiment_and_coverage": {
+    "total_evaluated": 14,
+    "coverage": 0.9286,
+    "unavailable_rate": 0.0714,
+    "macro_f1_on_covered": 0.9259,
+    "accuracy_on_covered": 0.9231,
+    "language_slices": {
+      "en": {
+        "sample_count": 6,
+        "accuracy": 1.0
+      },
+      "hi": {
+        "sample_count": 6,
+        "accuracy": 1.0
+      },
+      "code-mixed": {
+        "sample_count": 1,
+        "accuracy": 0.0
+      }
+    },
+    "confusion_matrix": {
+      "negative": {
+        "negative": 4,
+        "neutral": 0,
+        "positive": 0,
+        "unavailable": 0
+      },
+      "neutral": {
+        "negative": 0,
+        "neutral": 4,
+        "positive": 0,
+        "unavailable": 0
+      },
+      "positive": {
+        "negative": 0,
+        "neutral": 1,
+        "positive": 4,
+        "unavailable": 0
+      }
+    },
+    "mean_latency_ms": 192.18
+  }
+}

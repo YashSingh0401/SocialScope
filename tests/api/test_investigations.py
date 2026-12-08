@@ -1,12 +1,29 @@
+import os
 import unittest
+from uuid import uuid4
+
 from fastapi.testclient import TestClient
 
+from backend.app.db.connection import _load_env_fallback, connect
 from backend.app.main import app
 
 
 class InvestigationApiTests(unittest.TestCase):
     def setUp(self):
+        _load_env_fallback()
         self.client = TestClient(app)
+        self.suffix = uuid4().hex[:8]
+        self.created_ids = []
+
+    def tearDown(self):
+        if os.environ.get("DATABASE_URL") and self.created_ids:
+            try:
+                with connect() as conn:
+                    for inv_id in self.created_ids:
+                        conn.execute("DELETE FROM investigation_decisions WHERE investigation_id = %s", (inv_id,))
+                        conn.execute("DELETE FROM investigations WHERE investigation_id = %s", (inv_id,))
+            except Exception:
+                pass
 
     def test_unknown_investigation_returns_404(self):
         res = self.client.get("/analytics/investigations/unknown_id_99999")
@@ -14,9 +31,11 @@ class InvestigationApiTests(unittest.TestCase):
         self.assertIn("not found", res.json()["detail"].lower())
 
     def test_create_and_fetch_investigation(self):
+        inv_id = f"inv_test_{self.suffix}"
+        self.created_ids.append(inv_id)
         payload = {
-            "id": "inv_test_001",
-            "alert_id": "alert_test_001",
+            "id": inv_id,
+            "alert_id": f"alert_test_{self.suffix}",
             "topic": "Suspicious Activity",
             "verdict": "INVESTIGATING",
             "analyst": "Analyst Alice",
@@ -26,18 +45,18 @@ class InvestigationApiTests(unittest.TestCase):
         self.assertEqual(create_res.status_code, 200)
         self.assertEqual(create_res.json()["status"], "logged")
 
-        get_res = self.client.get("/analytics/investigations/inv_test_001")
+        get_res = self.client.get(f"/analytics/investigations/{inv_id}")
         self.assertEqual(get_res.status_code, 200)
         data = get_res.json()
         self.assertEqual(data["topic"], "Suspicious Activity")
         self.assertEqual(data["revision"], 1)
 
     def test_decision_with_revision_control(self):
-        # Create investigation
-        inv_id = "inv_concurrency_test"
+        inv_id = f"inv_conc_{self.suffix}"
+        self.created_ids.append(inv_id)
         self.client.post("/analytics/investigations", json={
             "id": inv_id,
-            "alert_id": "alert_c1",
+            "alert_id": f"alert_c1_{self.suffix}",
             "topic": "Bot Infiltration",
             "verdict": "INVESTIGATING",
         })

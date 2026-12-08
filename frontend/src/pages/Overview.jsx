@@ -1,89 +1,111 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import ScreenCard from '../components/ScreenCard';
+import EvidenceDrawer from '../components/EvidenceDrawer';
+import { useFilters } from '../context/FilterContext';
 
 export default function Overview({
   overview,
   trends,
   alerts,
+  evidence,
+  datasets = [],
+  isLoading = false,
+  errorNotice = '',
+  onChooseDataset,
   onNavigate,
   onSelectAlert,
-  onSelectDataset
 }) {
+  const { datasetVersion, dateRange, language, resetFilters } = useFilters();
   const [showChartTable, setShowChartTable] = useState(false);
-  const totalEvents = overview?.total ?? 348;
-  const activeTopics = 3;
-  const openAlerts = alerts?.alerts?.length ?? 2;
+  const [selectedRecord, setSelectedRecord] = useState(null);
+  const triggerRef = useRef(null);
 
-  // Daily activity points
-  const timeline = overview?.timeline || [
-    { day: '2026-03-01', count: 24 },
-    { day: '2026-03-02', count: 30 },
-    { day: '2026-03-03', count: 28 },
-    { day: '2026-03-04', count: 42 },
-    { day: '2026-03-05', count: 184 },
-    { day: '2026-03-06', count: 156 },
-    { day: '2026-03-07', count: 68 }
-  ];
+  if (!datasetVersion) {
+    return (
+      <div className="screen-container">
+        <div className="screen-header">
+          <div className="screen-route-meta">
+            <span className="route-pill">/overview</span>
+            <span className="section-kicker">Workspace Overview</span>
+          </div>
+          <h1 className="screen-title">Select a dataset to begin analysis</h1>
+          <p className="screen-subtitle">Choose an active dataset version or switch to the continuous live stream.</p>
+        </div>
+        <ScreenCard
+          scopeFilters={['No dataset selected']}
+          emptyState={
+            <div className="empty-data-state">
+              <div className="empty-data-title">No dataset version active</div>
+              <p className="empty-data-desc">
+                Select a dataset version below or open Sources & Jobs to import social data.
+              </p>
+              <div className="empty-actions">
+                <button type="button" className="btn-primary" onClick={() => onChooseDataset('live-stream')}>
+                  Choose dataset: live-stream
+                </button>
+                {datasets.map((ds) => (
+                  <button
+                    key={ds.dataset_id}
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => onChooseDataset(ds.active_version_id || ds.dataset_id)}
+                  >
+                    {ds.name}
+                  </button>
+                ))}
+                <button type="button" className="btn-secondary" onClick={() => onNavigate('/sources')}>
+                  Open Sources & Jobs
+                </button>
+              </div>
+            </div>
+          }
+        />
+      </div>
+    );
+  }
 
-  const maxVal = Math.max(...timeline.map((d) => d.count), 1);
+  const totalEvents = overview?.eligible_count ?? overview?.total ?? 0;
+  const annotatedCount = overview?.annotated_count ?? 0;
+  const coveragePct = totalEvents > 0 ? ((annotatedCount / totalEvents) * 100).toFixed(1) : '0.0';
+  const openAlerts = alerts?.alerts?.length ?? 0;
+  const spikeCount = trends?.spike_alerts?.length ?? 0;
 
-  // Platform source cards
-  const platforms = [
-    { name: 'X (Twitter)', route: '/platforms/x', latestTime: '2026-03-07 11:42 UTC', count: 184 },
-    { name: 'Telegram', route: '/platforms/telegram', latestTime: '2026-03-07 10:15 UTC', count: 96 },
-    { name: 'Reddit', route: '/platforms/reddit', latestTime: '2026-03-07 09:30 UTC', count: 68 },
-    { name: 'YouTube', route: '/platforms/youtube', latestTime: '2026-03-07 08:20 UTC', count: 34 },
-    { name: 'Instagram', route: '/platforms/instagram', latestTime: '2026-03-06 22:10 UTC', count: 28 },
-    { name: 'Facebook', route: '/platforms/facebook', latestTime: '2026-03-06 20:45 UTC', count: 22 }
-  ];
+  const timeline = overview?.timeline || [];
+  const maxVal = Math.max(...timeline.map((d) => d.count || 0), 1);
 
-  const alertItems = alerts?.alerts || [
-    {
-      alert_id: 'alert_cluster_top-01',
-      topic_label: 'Critical Grid Blackout Claims',
-      attention_score: 88.5,
-      strongest_signal: 'Coordinated bot surge exceeding dynamic EWMA baseline (+338%)',
-      last_update: '2026-03-05 09:30 UTC',
-      threat_level: 'CRITICAL'
-    },
-    {
-      alert_id: 'alert_cluster_top-02',
-      topic_label: 'Cross-Border Incursion Rumors',
-      attention_score: 64.0,
-      strongest_signal: 'Cross-platform broadcast via bridge brokers across isolated channels',
-      last_update: '2026-03-05 10:15 UTC',
-      threat_level: 'HIGH'
-    }
-  ];
+  const platforms = overview?.platforms || [];
+  const alertItems = alerts?.alerts || [];
+  const evidenceItems = evidence?.items || [];
 
-  const evidenceRows = [
-    {
-      cells: [
-        <strong key="1">Sudden volume surge (+338%)</strong>,
-        <span key="2" className="platform-pill x">X (Twitter)</span>,
-        <span key="3">Patient zero post from <code>disinfo_seed_01</code> claiming complete grid collapse.</span>
-      ]
-    },
-    {
-      cells: [
-        <strong key="1">Synchronized relay bursts</strong>,
-        <span key="2" className="platform-pill telegram">Telegram</span>,
-        <span key="3">4 identical forward chains propagated within 90 seconds across regional channels.</span>
-      ]
-    },
-    {
-      cells: [
-        <strong key="1">Community counter-evidence</strong>,
-        <span key="2" className="platform-pill reddit">Reddit</span>,
-        <span key="3">r/infrastructure engineers confirming standard SCADA telemetry and operating voltage.</span>
-      ]
-    }
-  ];
+  const isEmptyFilter = !isLoading && overview && totalEvents === 0;
+
+  const evidenceRows = evidenceItems.slice(0, 8).map((ev) => ({
+    cells: [
+      <span key="1" className="tabular-nums" style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+        {ev.timestamp ? ev.timestamp.slice(0, 19).replace('T', ' ') + ' UTC' : '—'}
+      </span>,
+      <span key="2" className={`platform-pill ${ev.platform}`}>{ev.platform}</span>,
+      <span key="3">
+        <code style={{ fontSize: '11.5px', marginRight: '8px' }}>
+          {ev.actor_ref || 'actor_missing'}
+        </code>
+        {ev.text?.slice(0, 110)}{ev.text?.length > 110 ? '...' : ''}
+      </span>,
+    ],
+    record: ev,
+  }));
 
   const primaryContent = (
     <div>
       <div className="section-headline-row">
-        <h4 className="section-headline">Activity by day</h4>
+        <div>
+          <h4 className="section-headline">Activity by day (UTC)</h4>
+          <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+            {timeline.length > 0
+              ? `Observed volume across ${timeline.length} UTC day bucket(s); ${annotatedCount} / ${totalEvents} annotated (${coveragePct}%).`
+              : 'No daily volume buckets recorded in this window.'}
+          </span>
+        </div>
         <div className="view-controls">
           <button
             type="button"
@@ -102,129 +124,237 @@ export default function Overview({
         </div>
       </div>
 
-      {!showChartTable ? (
+      {timeline.length === 0 ? (
+        <div className="empty-data-state" style={{ padding: '24px' }}>
+          <div className="empty-data-title">No activity in selected window</div>
+          <p className="empty-data-desc">Ingest events or widen the date/language filters.</p>
+        </div>
+      ) : !showChartTable ? (
         <div className="chart-container" aria-label="Daily event counts plot">
           <div className="bar-chart-series">
             {timeline.map((point, idx) => {
-              const heightPct = Math.round((point.count / maxVal) * 100);
+              const heightPct = Math.round(((point.count || 0) / maxVal) * 100);
               return (
                 <div key={idx} className="bar-column" title={`${point.day}: ${point.count} events`}>
-                  <span className="bar-value-tooltip">{point.count}</span>
-                  <div className="bar-fill" style={{ height: `${heightPct}%` }} />
-                  <span className="bar-label">{point.day.slice(5)}</span>
+                  <span className="bar-value-tooltip tabular-nums">{point.count}</span>
+                  <div className="bar-fill" style={{ height: `${Math.max(4, heightPct)}%` }} />
+                  <span className="bar-label tabular-nums">{String(point.day).slice(5, 10)}</span>
                 </div>
               );
             })}
           </div>
         </div>
       ) : (
-        <table className="accessible-chart-table">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Recorded Events</th>
-              <th>Baseline Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {timeline.map((point, idx) => (
-              <tr key={idx}>
-                <td>{point.day}</td>
-                <td>{point.count}</td>
-                <td>{point.count > 100 ? 'Exceeded threshold (Spike)' : 'Within normal bounds'}</td>
+        <div className="evidence-table-container" style={{ marginBottom: '20px' }}>
+          <table className="evidence-table" aria-label="Daily volume table">
+            <thead>
+              <tr>
+                <th>Date (UTC)</th>
+                <th>Events</th>
+                <th>Share of window</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {timeline.map((t, i) => (
+                <tr key={i}>
+                  <td className="tabular-nums"><code>{String(t.day).slice(0, 10)}</code></td>
+                  <td className="tabular-nums"><strong>{t.count}</strong></td>
+                  <td className="tabular-nums">
+                    {totalEvents > 0 ? `${((t.count / totalEvents) * 100).toFixed(1)}% (${t.count} / ${totalEvents})` : '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
-      {/* Source Cards */}
-      <div style={{ marginTop: '20px' }}>
-        <h4 className="section-headline" style={{ marginBottom: '10px' }}>Monitored Platform Sources</h4>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '12px' }}>
-          {platforms.map((p, idx) => (
+      {/* Platform Breakdown Cards */}
+      <div className="section-headline-row" style={{ marginTop: '20px' }}>
+        <h4 className="section-headline">Platform breakdown</h4>
+        <button type="button" className="btn-secondary btn-small" onClick={() => onNavigate('/compare')}>
+          Compare platforms
+        </button>
+      </div>
+
+      {platforms.length > 0 ? (
+        <div className="platform-cards-grid">
+          {platforms.map((plat) => (
             <div
-              key={idx}
-              className="ranking-item"
-              onClick={() => onNavigate(p.route)}
+              key={plat.platform}
+              className="platform-mini-card"
+              onClick={() => onNavigate(`/platforms/${plat.platform === 'twitter' ? 'x' : plat.platform}`)}
               role="button"
               tabIndex={0}
-              onKeyDown={(e) => { if (e.key === 'Enter') onNavigate(p.route); }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onNavigate(`/platforms/${plat.platform === 'twitter' ? 'x' : plat.platform}`);
+                }
+              }}
             >
-              <div className="ranking-title-row">
-                <span className="ranking-name">{p.name}</span>
-                <span className="ranking-metric">{p.count} events</span>
+              <div className="platform-mini-header">
+                <span className={`platform-pill ${plat.platform}`}>{plat.platform}</span>
+                <span className="platform-mini-count tabular-nums">{plat.count}</span>
               </div>
-              <div className="ranking-sub">Latest: {p.latestTime}</div>
+              <div className="platform-mini-meta tabular-nums">
+                Latest: {plat.latest_time ? plat.latest_time.slice(0, 16).replace('T', ' ') + ' UTC' : 'N/A'}
+              </div>
             </div>
           ))}
         </div>
-      </div>
+      ) : (
+        <div style={{ fontSize: '12.5px', color: 'var(--color-text-muted)' }}>
+          No platform records in the selected scope.
+        </div>
+      )}
     </div>
   );
 
   const inspectorContent = (
-    <div className="inspector-panel">
-      <div className="section-headline-row">
-        <h4 className="section-headline">Attention queue</h4>
-      </div>
-      <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 8px 0' }}>
-        Ranked alerts by algorithmic severity triage. Select an alert to open Investigation.
-      </p>
-
-      <div className="ranking-list">
-        {alertItems.map((alt) => (
-          <div
-            key={alt.alert_id}
-            className="attention-queue-item"
-            onClick={() => onSelectAlert && onSelectAlert(alt.alert_id)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter') onSelectAlert(alt.alert_id); }}
-          >
-            <div className="attention-queue-header">
-              <span className={`attention-badge ${alt.threat_level?.toLowerCase() || 'high'}`}>
-                Score: {alt.attention_score?.toFixed(1) || alt.attention_score}
-              </span>
-              <small style={{ color: '#64748b', fontSize: '11px' }}>{alt.last_update || 'Recent'}</small>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div>
+        <div className="section-headline-row" style={{ marginBottom: '8px' }}>
+          <h4 className="section-headline">Coverage & gaps</h4>
+        </div>
+        {overview?.gaps?.length > 0 ? (
+          overview.gaps.map((g, idx) => (
+            <div key={idx} className="inspector-box" style={{ marginBottom: '8px' }}>
+              <strong style={{ fontSize: '12px', color: 'var(--color-warning)' }}>{g.kind}</strong>
+              <div style={{ fontSize: '12px', color: 'var(--color-text-main)', marginTop: '2px' }}>{g.detail}</div>
             </div>
-            <strong style={{ fontSize: '13px', color: '#142838', marginTop: '2px' }}>
-              {alt.topic_label || alt.topic}
-            </strong>
-            <p style={{ fontSize: '12px', color: '#475569', margin: '2px 0 0 0' }}>
-              {alt.strongest_signal || alt.reasons?.[0]}
-            </p>
+          ))
+        ) : (
+          <div className="inspector-box">
+            <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+              {totalEvents > 0 ? 'All eligible events in scope annotated.' : 'Awaiting ingested records.'}
+            </span>
           </div>
-        ))}
+        )}
+      </div>
+
+      <div>
+        <div className="section-headline-row" style={{ marginBottom: '8px' }}>
+          <h4 className="section-headline">Top attention alerts</h4>
+          <button type="button" className="btn-secondary btn-small" onClick={() => onNavigate('/alerts')}>
+            View all
+          </button>
+        </div>
+
+        {alertItems.length > 0 ? (
+          alertItems.slice(0, 3).map((alt, i) => (
+            <div
+              key={alt.alert_id || i}
+              className="alert-inspector-card"
+              onClick={() => onSelectAlert(alt.alert_id)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectAlert(alt.alert_id);
+                }
+              }}
+              style={{ marginBottom: '10px' }}
+            >
+              <div className="alert-inspector-top">
+                <strong style={{ fontSize: '13px', color: 'var(--color-navy-heading)' }}>
+                  {alt.topic_label || alt.topic}
+                </strong>
+                <span className={`attention-badge ${(alt.threat_level || alt.severity || 'low').toLowerCase()} tabular-nums`}>
+                  {alt.attention_score}/100
+                </span>
+              </div>
+              <p className="alert-inspector-signal">
+                {(alt.reasons && alt.reasons[0]) || 'Click to inspect signal breakdown and Patient Zero.'}
+              </p>
+            </div>
+          ))
+        ) : (
+          <div className="inspector-box">
+            <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+              No alert clusters computed for this snapshot yet.
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );
 
   return (
     <div className="screen-container">
-      <header className="screen-header">
+      <div className="screen-header">
         <div className="screen-route-meta">
           <span className="route-pill">/overview</span>
-          <span className="section-kicker">Core Intelligence</span>
+          <span className="section-kicker">Workspace Overview</span>
         </div>
-        <h1 className="screen-title">Overview</h1>
-        <p className="screen-question">What changed in the selected dataset, and which change deserves a closer look?</p>
-      </header>
+        <h1 className="screen-title">Workspace intelligence overview</h1>
+        <p className="screen-subtitle">
+          Coverage, daily arrivals, platform volume, and prioritized attention alerts for the active dataset version.
+        </p>
+      </div>
 
       <ScreenCard
-        scopeFilters={['All platforms', 'Last 7 days']}
+        scopeFilters={[`Version: ${datasetVersion}`, `Window: ${dateRange}`, `Lang: ${language}`]}
+        coverageLabel={`${annotatedCount} / ${totalEvents} annotated (${coveragePct}%)`}
+        errorNotice={errorNotice}
+        isLoading={isLoading}
         metricCards={[
-          { label: 'Events', value: totalEvents.toLocaleString(), sub: 'Distinct records in scope' },
-          { label: 'Active topics', value: activeTopics, sub: 'Clustered themes' },
-          { label: 'Open alerts', value: openAlerts, sub: 'Requiring review' }
+          { label: 'Eligible events', value: totalEvents.toLocaleString(), sub: `${annotatedCount} annotated` },
+          { label: 'Trend spikes', value: spikeCount, sub: trends?.served_from || 'snapshot' },
+          { label: 'Attention alerts', value: openAlerts, sub: `${platforms.length} active platforms` },
         ]}
+        emptyState={
+          isEmptyFilter ? (
+            <div className="empty-data-state">
+              <div className="empty-data-title">No events match the current filters</div>
+              <p className="empty-data-desc">
+                No records found in version <code>{datasetVersion}</code> for the selected date/language filters.
+              </p>
+              <div className="empty-actions">
+                <button type="button" className="btn-secondary" onClick={resetFilters}>
+                  Reset filters
+                </button>
+                <button type="button" className="btn-primary" onClick={() => onNavigate('/sources')}>
+                  Ingest or import data
+                </button>
+              </div>
+            </div>
+          ) : null
+        }
         primaryContent={primaryContent}
         inspectorContent={inspectorContent}
-        evidenceColumns={['Recent changes', 'Platform', 'Evidence']}
+        evidenceColumns={['Timestamp (UTC)', 'Platform', 'Actor & Excerpt']}
         evidenceRows={evidenceRows}
-        evidenceTitle="Recent Changes Evidence"
-        onRowClick={() => onNavigate('/investigations/alert_cluster_top-01')}
+        evidenceTitle={`Evidence sample (${evidenceItems.length} of ${totalEvents} eligible)`}
+        onRowClick={(row, el) => {
+          triggerRef.current = el;
+          setSelectedRecord(row.record);
+        }}
       />
+
+      <EvidenceDrawer
+        isOpen={Boolean(selectedRecord)}
+        title="Event Record Evidence"
+        onClose={() => setSelectedRecord(null)}
+        triggerRef={triggerRef}
+      >
+        {selectedRecord && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
+            <div><strong>Event ID:</strong> <code>{selectedRecord.event_id}</code></div>
+            <div><strong>Platform:</strong> <span className={`platform-pill ${selectedRecord.platform}`}>{selectedRecord.platform}</span></div>
+            <div><strong>Actor:</strong> <code>{selectedRecord.actor_ref || 'Unavailable (missing actor_ref)'}</code></div>
+            <div><strong>Timestamp:</strong> <span className="tabular-nums">{selectedRecord.timestamp}</span></div>
+            <div>
+              <strong>NLP Enrichment:</strong>{' '}
+              <code>lang={selectedRecord.detected_language}</code> · <code>sentiment={selectedRecord.sentiment}</code> ({selectedRecord.sentiment_status})
+            </div>
+            <div style={{ padding: '12px', background: 'var(--color-bg-subtle)', border: '1px solid var(--color-border)', borderRadius: '6px', whiteSpace: 'pre-wrap' }}>
+              {selectedRecord.text}
+            </div>
+          </div>
+        )}
+      </EvidenceDrawer>
     </div>
   );
 }

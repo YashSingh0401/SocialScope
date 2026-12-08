@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from ml.emotion.hf_model import HFEmotionModel
 from ml.emotion.predictor import EmotionPredictor
 
 
@@ -47,6 +49,24 @@ class EmotionTests(unittest.TestCase):
         res = self.predictor.predict(text, sentiment='negative')
         self.assertNotEqual(res['top_emotion'], 'joy')
         self.assertFalse(res['is_contagion_risk'])
+
+    def test_hf_unavailable_does_not_overwrite_with_neutral(self):
+        with tempfile.TemporaryDirectory() as missing_dir:
+            predictor = EmotionPredictor(use_hf=True)
+            predictor._hf_model = HFEmotionModel(model_dir=missing_dir, use_onnx=True)
+            self.assertFalse(predictor._hf_model.is_available)
+            res = predictor.predict("I hate this furious outrage, terrible disaster!", sentiment='negative')
+            self.assertEqual(res['top_emotion'], 'anger')
+            self.assertEqual(res['stance'], 'oppose')
+            self.assertNotIn('_lex_matches', res)
+            self.assertNotIn('_active_tokens', res)
+
+    def test_hf_onnx_active_predictions(self):
+        if not self.predictor._hf_model.is_available:
+            self.skipTest("Emotion ONNX model not installed in .runtime/models/emotion")
+        res = self.predictor.predict("This shocking twist completely surprised everyone!", sentiment='neutral')
+        self.assertEqual(res['top_emotion'], 'surprise')
+        self.assertIn('disgust', res['emotion_scores'])
 
 
 if __name__ == '__main__':

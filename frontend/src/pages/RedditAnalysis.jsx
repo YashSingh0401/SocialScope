@@ -1,258 +1,187 @@
 import React, { useState } from 'react';
 import ScreenCard from '../components/ScreenCard';
+import { usePlatformData } from '../hooks/usePlatformData';
+import { useFilters } from '../context/FilterContext';
 
-export default function RedditAnalysis({ onNavigate }) {
-  const [selectedSubreddit, setSelectedSubreddit] = useState('r/infrastructure');
-  const [selectedThreadId, setSelectedThreadId] = useState('t1');
-  const [selectedCommentId, setSelectedCommentId] = useState(null);
+export default function RedditAnalysis({ workspaceId, queryString, onNavigate }) {
+  const { datasetVersion, dateRange } = useFilters();
+  const { data, loading, error } = usePlatformData(workspaceId, 'reddit', queryString);
+  const [selectedSubreddit, setSelectedSubreddit] = useState('all');
+  const [showTable, setShowTable] = useState(false);
 
-  const postsCount = 48;
-  const commentsCount = 286;
-  const activeSubredditsCount = 5;
+  const metrics = data?.metrics || {};
+  const subreddits = data?.subreddits_ranking || [];
+  const threads = (data?.threads || []).filter(
+    (t) => selectedSubreddit === 'all' || t.subreddit === selectedSubreddit
+  );
+  const timeline = data?.timeline || [];
+  const maxDay = Math.max(...timeline.map((d) => d.posts || d.volume || 0), 1);
 
-  const subreddits = [
-    { name: 'r/infrastructure', posts: 18, comments: 142, score: 420, tone: '64% Negative', activity: 'High' },
-    { name: 'r/nationalnews', posts: 12, comments: 84, score: 310, tone: '78% Negative', activity: 'High' },
-    { name: 'r/factcheck', posts: 8, comments: 36, score: 180, tone: '82% Positive', activity: 'Medium' },
-    { name: 'r/regionaltalk', posts: 6, comments: 18, score: 95, tone: '55% Neutral', activity: 'Low' },
-    { name: 'r/technews', posts: 4, comments: 6, score: 45, tone: '50% Neutral', activity: 'Low' }
-  ];
-
-  const threads = [
-    {
-      id: 't1',
-      subreddit: 'r/infrastructure',
-      title: 'Unconfirmed reports of substation failures in Sector 4',
-      author: 'u/grid_watcher_88',
-      score: 185,
-      commentsSample: 42,
-      lastReply: '2026-03-05 11:45 UTC',
-      created: '2026-03-05 08:20 UTC',
-      selfText: 'Seeing multiple posts on other platforms about total blackout in Sector 4. Anyone have telemetry on substation relays?',
-      comments: [
-        {
-          id: 'c1',
-          author: 'u/power_engineer_v',
-          parentId: null,
-          time: '08:24 UTC',
-          sentiment: 'positive',
-          confidence: 0.94,
-          score: 64,
-          text: 'I am monitoring SCADA telemetry from the regional load dispatch center. Operating voltages are within nominal limits across all nodes. This looks fabricated.',
-          replies: [
-            {
-              id: 'c1_1',
-              author: 'u/citizen_observer',
-              parentId: 'c1',
-              time: '08:35 UTC',
-              sentiment: 'positive',
-              confidence: 0.96,
-              score: 28,
-              text: 'Can confirm, power is 100% fine in central zone. The tweets were identical copypasta.'
-            }
-          ]
-        },
-        {
-          id: 'c2',
-          author: 'u/alarmist_user_1',
-          parentId: null,
-          time: '08:29 UTC',
-          sentiment: 'negative',
-          confidence: 0.89,
-          score: -8,
-          text: 'They always hide failures until it is too late! My lights flickered twice!',
-          replies: []
-        }
-      ]
-    },
-    {
-      id: 't2',
-      subreddit: 'r/nationalnews',
-      title: 'Megathread: Regional power outage debunked by central ministry',
-      author: 'u/mod_bulletin',
-      score: 240,
-      commentsSample: 56,
-      lastReply: '2026-03-05 13:10 UTC',
-      created: '2026-03-05 10:00 UTC',
-      selfText: 'Official statement released. All grid substations are operating under normal procedures.',
-      comments: [
-        {
-          id: 'c3',
-          author: 'u/factcheck_lead',
-          parentId: null,
-          time: '10:15 UTC',
-          sentiment: 'positive',
-          confidence: 0.95,
-          score: 92,
-          text: 'Forensic origin traced back to coordinated Twitter seed account disinfo_seed_01.',
-          replies: []
-        }
-      ]
-    }
-  ];
-
-  const currentThread = threads.find((t) => t.id === selectedThreadId) || threads[0];
-
-  const evidenceRows = threads.map((t) => ({
+  const evidenceRows = (data?.evidence_list || []).map((ev) => ({
     cells: [
-      <strong key="1" style={{ color: '#142838' }}>{t.title}</strong>,
-      <span key="2">
-        <strong>{t.commentsSample} comments</strong> (Score: {t.score})
-      </span>,
-      <span key="3">{t.lastReply}</span>
+      <strong key="1" style={{ color: 'var(--color-navy-heading)' }}>{ev.thread_title}</strong>,
+      <span key="2" className="tabular-nums">{ev.comments_in_sample} comments · Score {ev.post_score}</span>,
+      <span key="3" className="tabular-nums">{ev.last_reply}</span>,
     ],
-    threadId: t.id
   }));
 
   const primaryContent = (
     <div>
       <div className="section-headline-row">
         <div>
-          <h4 className="section-headline">Thread activity over time & hierarchy</h4>
-          <span style={{ fontSize: '12px', color: '#64748b' }}>
-            Subreddit: <strong>{selectedSubreddit}</strong> · Post score: {currentThread.score} (distinct from {currentThread.commentsSample} comments collected)
+          <h4 className="section-headline">Subreddit & thread hierarchy</h4>
+          <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+            {threads.length} thread(s) · Replies without parent IDs carry an explicit missing-parent marker.
           </span>
         </div>
-        <button
-          className="btn-secondary btn-small"
-          onClick={() => onNavigate('/topics')}
-        >
-          Open Topic Explorer →
-        </button>
+        <div className="view-controls">
+          <button type="button" className={`btn-toggle-view ${!showTable ? 'active' : ''}`} onClick={() => setShowTable(false)}>
+            Threads & Chart
+          </button>
+          <button type="button" className={`btn-toggle-view ${showTable ? 'active' : ''}`} onClick={() => setShowTable(true)}>
+            Table view
+          </button>
+        </div>
       </div>
 
-      {/* Thread Details Container */}
-      <div style={{ padding: '16px', background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '6px', marginBottom: '16px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' }}>
-          <h5 style={{ margin: 0, fontSize: '15px', color: '#142838' }}>{currentThread.title}</h5>
-          <span className="platform-pill reddit">Reddit</span>
+      {!loading && (data?.eligible_count ?? 0) === 0 ? (
+        <div className="empty-data-state" style={{ padding: '24px' }}>
+          <div className="empty-data-title">No Reddit records in selected scope</div>
+          <p className="empty-data-desc">Ingest Reddit posts into this dataset version or widen the UTC window.</p>
+          <button type="button" className="btn-secondary btn-small" onClick={() => onNavigate('/sources')}>
+            Open Sources & Jobs
+          </button>
         </div>
-        <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '10px' }}>
-          Posted by <code>{currentThread.author}</code> · {currentThread.created} · Post Score: <strong>+{currentThread.score}</strong>
-        </div>
-        <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: '#334155', lineHeight: 1.5, background: 'var(--color-bg-subtle)', padding: '10px', borderRadius: '4px' }}>
-          {currentThread.selfText}
-        </p>
-
-        {/* Indented Hierarchical Comments */}
-        <strong style={{ fontSize: '12px', color: '#142838', textTransform: 'uppercase' }}>
-          Thread Comments ({currentThread.comments.length} top-level + nested replies)
-        </strong>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '10px' }}>
-          {currentThread.comments.map((c) => (
-            <div key={c.id}>
-              <div
-                style={{
-                  padding: '10px 12px',
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '5px',
-                  borderLeft: `3px solid ${c.sentiment === 'positive' ? '#15803d' : c.sentiment === 'negative' ? '#b91c1c' : '#64748b'}`
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', marginBottom: '4px' }}>
-                  <span>
-                    <code>{c.author}</code> · {c.time} · Score: {c.score}
-                  </span>
-                  <span className={`badge-status ${c.sentiment === 'positive' ? 'ready' : c.sentiment === 'negative' ? 'critical' : 'unassigned'}`}>
-                    {c.sentiment.toUpperCase()} ({(c.confidence * 100).toFixed(0)}%)
-                  </span>
-                </div>
-                <p style={{ margin: 0, fontSize: '12.5px', color: '#1e293b' }}>{c.text}</p>
+      ) : !showTable ? (
+        <>
+          {timeline.length > 0 && (
+            <div className="chart-container" style={{ height: '150px', marginBottom: '16px' }}>
+              <div className="bar-chart-series" style={{ height: '110px' }}>
+                {timeline.map((pt, i) => {
+                  const val = pt.posts ?? pt.volume ?? 0;
+                  return (
+                    <div key={i} className="bar-column" title={`${pt.day}: ${val} posts`}>
+                      <span className="bar-value-tooltip tabular-nums">{val}</span>
+                      <div className="bar-fill" style={{ height: `${Math.max(5, Math.round((val / maxDay) * 100))}%` }} />
+                      <span className="bar-label tabular-nums">{String(pt.day).slice(5, 10)}</span>
+                    </div>
+                  );
+                })}
               </div>
-
-              {/* Indented Replies */}
-              {c.replies?.map((r) => (
-                <div
-                  key={r.id}
-                  style={{
-                    marginLeft: '28px',
-                    marginTop: '8px',
-                    padding: '8px 12px',
-                    background: '#ffffff',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: '4px',
-                    borderLeft: `3px solid ${r.sentiment === 'positive' ? '#15803d' : '#64748b'}`
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '3px' }}>
-                    <span>
-                      ↳ <code>{r.author}</code> (reply to {c.author}) · {r.time}
-                    </span>
-                    <span className="badge-status ready">{r.sentiment.toUpperCase()}</span>
-                  </div>
-                  <p style={{ margin: 0, fontSize: '12px', color: '#334155' }}>{r.text}</p>
-                </div>
-              ))}
             </div>
-          ))}
+          )}
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {threads.map((t) => (
+              <div key={t.id} className="inspector-box">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
+                  <strong style={{ fontSize: '13.5px', color: 'var(--color-navy-heading)' }}>{t.title}</strong>
+                  <span className="platform-pill reddit">{t.subreddit}</span>
+                </div>
+                <div className="tabular-nums" style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '4px' }}>
+                  <code>{t.author}</code> · Score {t.score} · {t.comments_count} comments · {t.created_at}
+                </div>
+                {(!t.replies || t.replies.length === 0) ? (
+                  <div style={{ fontSize: '11.5px', color: 'var(--color-text-subtle)', marginTop: '6px' }}>
+                    Nested replies: unavailable / missing-parent link
+                  </div>
+                ) : (
+                  <div style={{ marginTop: '8px', paddingLeft: '12px', borderLeft: '2px solid var(--color-border)' }}>
+                    {t.replies.map((r) => (
+                      <div key={r.id} style={{ fontSize: '12px', marginBottom: '4px' }}>
+                        <code>{r.author}</code>: {r.text}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <div className="evidence-table-container">
+          <table className="evidence-table" aria-label="Reddit threads table">
+            <thead>
+              <tr>
+                <th>Subreddit</th>
+                <th>Posts</th>
+                <th>Comments</th>
+                <th>Score</th>
+              </tr>
+            </thead>
+            <tbody>
+              {subreddits.map((s, i) => (
+                <tr key={i}>
+                  <td><code>{s.name}</code></td>
+                  <td className="tabular-nums">{s.posts}</td>
+                  <td className="tabular-nums">{s.comments}</td>
+                  <td className="tabular-nums">{s.score}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </div>
+      )}
     </div>
   );
 
   const inspectorContent = (
-    <div className="inspector-panel">
-      <div className="section-headline-row">
-        <h4 className="section-headline">Subreddit ranking</h4>
-      </div>
-      <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 8px 0' }}>
-        Ranked by collected events and community score.
-      </p>
-
-      <div className="ranking-list">
-        {subreddits.map((sub, idx) => (
-          <div
-            key={idx}
-            className={`ranking-item ${selectedSubreddit === sub.name ? 'selected' : ''}`}
-            onClick={() => setSelectedSubreddit(sub.name)}
-          >
-            <div className="ranking-title-row">
-              <span className="ranking-name">{sub.name}</span>
-              <span className="ranking-metric">{sub.comments} comments</span>
-            </div>
-            <div className="ranking-sub">
-              {sub.posts} posts · Community Score: {sub.score}
-            </div>
-            <div style={{ fontSize: '11px', color: sub.tone.includes('Negative') ? '#b91c1c' : '#15803d', marginTop: '2px' }}>
-              Dominant tone: {sub.tone}
-            </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      <h4 className="section-headline">Subreddits in scope</h4>
+      <button
+        type="button"
+        className={`btn-toggle-view ${selectedSubreddit === 'all' ? 'active' : ''}`}
+        onClick={() => setSelectedSubreddit('all')}
+      >
+        All subreddits ({subreddits.length})
+      </button>
+      {subreddits.map((s) => (
+        <button
+          key={s.name}
+          type="button"
+          className="inspector-box"
+          onClick={() => setSelectedSubreddit(s.name)}
+          style={{
+            textAlign: 'left',
+            cursor: 'pointer',
+            borderColor: selectedSubreddit === s.name ? 'var(--color-teal)' : 'var(--color-border)',
+          }}
+        >
+          <strong style={{ fontSize: '12.5px' }}>{s.name}</strong>
+          <div className="tabular-nums" style={{ fontSize: '11.5px', color: 'var(--color-text-muted)' }}>
+            {s.posts} posts · {s.comments} comments
           </div>
-        ))}
-      </div>
-
-      <div style={{ padding: '10px', background: 'var(--color-bg-subtle)', borderRadius: '4px', border: '1px solid var(--color-border)', fontSize: '11.5px', color: '#475569' }}>
-        <strong>Parent Hierarchy Invariant:</strong> If a parent comment is deleted or missing, the node retains label <em>"Parent unavailable"</em> rather than collapsing the branch.
-      </div>
+        </button>
+      ))}
     </div>
   );
 
   return (
     <div className="screen-container">
-      <header className="screen-header">
+      <div className="screen-header">
         <div className="screen-route-meta">
           <span className="route-pill">/platforms/reddit</span>
-          <span className="section-kicker">Platform Intelligence</span>
+          <span className="section-kicker">Platform Slice</span>
         </div>
-        <h1 className="screen-title">Reddit analysis</h1>
-        <p className="screen-question">Which subreddit discussions drove a topic, and where did replies change tone?</p>
-      </header>
+        <h1 className="screen-title">Reddit Analysis</h1>
+        <p className="screen-subtitle">Subreddit and thread breakdown with reply hierarchy and missing-parent markers.</p>
+      </div>
 
       <ScreenCard
-        scopeFilters={[`Subreddit: ${selectedSubreddit}`, 'Posts & Comments', 'Topic: Blackout Claims']}
+        scopeFilters={[`Platform: Reddit`, `Version: ${datasetVersion}`, `Window: ${dateRange}`]}
+        coverageLabel={`${data?.annotated_count ?? 0} / ${data?.eligible_count ?? 0} annotated`}
+        errorNotice={error}
+        isLoading={loading}
         metricCards={[
-          { label: 'Posts', value: postsCount, sub: 'Root threads collected' },
-          { label: 'Comments', value: commentsCount, sub: 'Nested tree replies' },
-          { label: 'Active subreddits', value: activeSubredditsCount, sub: 'Monitored communities' }
+          { label: 'Posts', value: metrics.posts ?? 0, sub: 'ingested submissions' },
+          { label: 'Comments', value: metrics.comments ?? 0, sub: 'recorded replies' },
+          { label: 'Subreddits', value: metrics.active_subreddits ?? subreddits.length, sub: 'active communities' },
         ]}
         primaryContent={primaryContent}
         inspectorContent={inspectorContent}
-        evidenceColumns={['Thread title', 'Comments in sample', 'Last reply']}
+        evidenceColumns={['Thread Title', 'Volume & Score', 'Latest Activity']}
         evidenceRows={evidenceRows}
-        evidenceTitle="Reddit Thread Activity Evidence"
-        onRowClick={(row) => {
-          if (row.threadId) setSelectedThreadId(row.threadId);
-        }}
+        evidenceTitle="Reddit thread evidence"
       />
     </div>
   );

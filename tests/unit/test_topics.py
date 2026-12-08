@@ -1,5 +1,6 @@
 import unittest
 from ml.embeddings.embedder import TextEmbedder
+from ml.embeddings.sentence_embedder import SentenceEmbedder
 from ml.topics.clustering import TopicClusterer
 from ml.topics.labeling import TopicLabeler
 
@@ -63,6 +64,27 @@ class TopicTests(unittest.TestCase):
         ]
         hi_label = self.labeler.label_cluster(hi_events)
         self.assertTrue(any("ग्रिड" in k or "बिजली" in k for k in hi_label["keywords"]))
+
+    def test_default_clusterer_backend_threshold_and_crosslingual_grouping(self):
+        tfidf_clusterer = TopicClusterer(embedder=TextEmbedder(dimension=32), min_samples=2)
+        self.assertEqual(tfidf_clusterer._embedder_backend, "tfidf_svd")
+        self.assertAlmostEqual(tfidf_clusterer._get_distance_threshold(), 0.95)
+
+        auto_clusterer = TopicClusterer(min_samples=2)
+        if not isinstance(auto_clusterer.embedder, SentenceEmbedder):
+            self.skipTest("ONNX embedding model not installed in .runtime/models/embeddings")
+
+        self.assertAlmostEqual(auto_clusterer._get_distance_threshold(), 0.70)
+        res = auto_clusterer.cluster_events([
+            {"event_id": "1", "text": "Power grid substation outage reported in Sector 4."},
+            {"event_id": "2", "text": "बिजली ग्रिड और सबस्टेशन फॉल्ट से कई इलाकों में अंधेरा।"},
+            {"event_id": "3", "text": "Global stock markets rally as central bank pauses interest rate hikes."},
+            {"event_id": "4", "text": "Equity indices surge after inflation cools and central bank holds rates."},
+        ])
+        self.assertEqual(len(res["clusters"]), 2)
+        self.assertEqual(res["event_cluster_map"]["1"], res["event_cluster_map"]["2"])
+        self.assertEqual(res["event_cluster_map"]["3"], res["event_cluster_map"]["4"])
+        self.assertNotEqual(res["event_cluster_map"]["1"], res["event_cluster_map"]["3"])
 
 
 if __name__ == "__main__":

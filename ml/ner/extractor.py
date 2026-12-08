@@ -1,4 +1,4 @@
-"""Lightweight, deterministic multilingual Named Entity Recognition (NER) extractor."""
+"""Hybrid deterministic + multilingual ONNX Named Entity Recognition (NER) extractor."""
 import re
 from ml.ner.entity_types import (
     ORGANIZATION_KEYWORDS,
@@ -6,6 +6,7 @@ from ml.ner.entity_types import (
     INFRASTRUCTURE_KEYWORDS,
     SECURITY_THREAT_KEYWORDS
 )
+from ml.ner.onnx_ner import ONNXNERModel
 
 _ORG_SUFFIXES = {
     'developers', 'ministry', 'department', 'agency', 'authority', 'commission',
@@ -31,13 +32,14 @@ _LEADING_PROPER_STOPWORDS = {
 class EntityExtractor:
     """Extracts critical intelligence entities (Organizations, Locations, Infrastructure, Threats)."""
 
-    def __init__(self):
+    def __init__(self, use_onnx: bool = True):
         # Split multi-word vs single-word gazetteer entries so multi-word org/loc phrases
         # (e.g., "Ministry of Power") take priority over generic single-word matches ("Ministry")
         self._org_multi, self._org_single = self._split_and_build(ORGANIZATION_KEYWORDS)
         self._loc_multi, self._loc_single = self._split_and_build(LOCATION_KEYWORDS)
         self._infra_multi, self._infra_single = self._split_and_build(INFRASTRUCTURE_KEYWORDS)
         self._threat_multi, self._threat_single = self._split_and_build(SECURITY_THREAT_KEYWORDS)
+        self._onnx_ner = ONNXNERModel(use_onnx=use_onnx) if use_onnx else None
 
         self._handle_re = re.compile(r'@(\w+)', re.UNICODE)
         self._hashtag_re = re.compile(r'#(\w+)', re.UNICODE)
@@ -157,6 +159,11 @@ class EntityExtractor:
 
         for m in self._title_person_re.finditer(text):
             add_span(m.start(1), m.end(1), m.group(1), 'PERSON')
+
+        # 6. Neural multilingual ONNX NER fills uncovered PER/ORG/LOC spans
+        if self._onnx_ner and self._onnx_ner.is_available:
+            for ent in self._onnx_ner.extract(text):
+                add_span(ent['start'], ent['end'], ent['text'], ent['label'])
 
         # Sort entities by appearance in text
         entities.sort(key=lambda x: x['start'])

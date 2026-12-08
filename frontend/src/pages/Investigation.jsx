@@ -1,249 +1,237 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import ScreenCard from '../components/ScreenCard';
+import { api } from '../services/api';
+import { useFilters } from '../context/FilterContext';
 
-export default function Investigation({ alertId = 'alert_cluster_top-01', onNavigate }) {
-  const [decision, setDecision] = useState('Confirm');
-  const [notes, setNotes] = useState('Confirmed coordinated inauthentic behavior campaign propagating falsified power grid blackout claims. Attributed to bot swarm cluster initiated by actor disinfo_seed_01.');
-  const [analystName, setAnalystName] = useState('Lead Analyst');
-  const [saveStatus, setSaveStatus] = useState('');
-  const [concurrencyConflict, setConcurrencyConflict] = useState(null);
+export default function Investigation({
+  alertId,
+  workspaceId,
+  alertsData,
+  evidence,
+  onNavigate,
+}) {
+  const { datasetVersion } = useFilters();
+  const activeAlert =
+    (alertsData?.alerts || []).find((a) => a.alert_id === alertId) ||
+    (alertsData?.alerts || [])[0] ||
+    null;
 
-  const [auditHistory, setAuditHistory] = useState([
-    {
-      decision: 'Investigate',
-      analyst: 'Security Analyst 04',
-      timestamp: '2026-03-05 09:45:00 UTC',
-      note: 'Triaged spike alert. High negative polarity and rapid cross-platform synchronization warrant full review.'
-    },
-    {
-      decision: 'Unreviewed',
-      analyst: 'System (Attention Engine)',
-      timestamp: '2026-03-05 09:30:00 UTC',
-      note: 'Automated threshold exceedance: EWMA growth surge +338%.'
+  const targetId = alertId || activeAlert?.alert_id || 'inv_default';
+
+  const [invRecord, setInvRecord] = useState(null);
+  const [notFound, setNotFound] = useState(false);
+  const [decision, setDecision] = useState('CONFIRMED');
+  const [notes, setNotes] = useState('');
+  const [statusMsg, setStatusMsg] = useState('');
+  const [conflictMsg, setConflictMsg] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const loadInvestigation = async () => {
+    setNotFound(false);
+    setConflictMsg('');
+    try {
+      const data = await api.v1GetInvestigation(workspaceId, targetId);
+      setInvRecord(data);
+      setDecision(data.verdict || 'CONFIRMED');
+      setNotes(data.notes || '');
+    } catch (err) {
+      if (err.status === 404) {
+        setInvRecord(null);
+        setNotFound(true);
+      }
     }
-  ]);
-
-  const alertData = {
-    id: alertId,
-    title: 'Critical Grid Blackout Claims',
-    attentionScore: 88.5,
-    threatLevel: 'CRITICAL',
-    reviewStatus: auditHistory[0]?.decision || 'Under Review',
-    evidenceRecordsCount: 184,
-    rationale: 'Multiple statistical indicators point to an orchestrated disinformation campaign: rapid synchronized relays across 3 platforms within 180 seconds, 4 duplicate copypasta variants, and verified SCADA operational telemetry demonstrating normal power station profiles.'
   };
 
-  const evidenceRecords = [
-    { source: 'tw-101 (disinfo_seed_01)', signal: 'Patient Zero Origin Post', time: '2026-03-05 08:00:00 UTC', excerpt: 'BREAKING: Critical security breach reported in central communications grid. Do not trust updates.' },
-    { source: 'tg-102 (amplifier_bot_99)', signal: 'Synchronized Telegram Relay', time: '2026-03-05 08:01:15 UTC', excerpt: 'Forwarded: Total grid collapse confirmed across Sector 4. Generators failing.' },
-    { source: 'tw-103 (bot_relay_44)', signal: 'Identical Copypasta Tweet', time: '2026-03-05 08:01:45 UTC', excerpt: 'BREAKING: Critical security breach reported in central communications grid. #Blackout' },
-    { source: 'rd-104 (citizen_observer)', signal: 'Ground-Truth Contradiction', time: '2026-03-05 08:15:00 UTC', excerpt: 'Local power is completely fine. Suspicious identical posts spreading on Twitter.' }
-  ];
+  useEffect(() => {
+    if (workspaceId && targetId) loadInvestigation();
+  }, [workspaceId, targetId]);
 
-  const evidenceRows = evidenceRecords.map((ev, idx) => ({
+  const handleInitializeAndSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setStatusMsg('');
+    setConflictMsg('');
+    try {
+      if (notFound || !invRecord) {
+        const created = await api.v1CreateInvestigation(workspaceId, {
+          id: targetId,
+          alert_id: activeAlert?.alert_id || targetId,
+          topic: activeAlert?.topic_label || activeAlert?.topic || targetId,
+          verdict: decision,
+          notes,
+        });
+        setInvRecord(created.entry);
+        setNotFound(false);
+        setStatusMsg(`Created investigation (revision ${created.entry.revision}).`);
+      } else {
+        const res = await api.v1RecordDecision(workspaceId, invRecord.investigation_id, {
+          decision,
+          note: notes,
+          expected_revision: invRecord.revision,
+        });
+        setStatusMsg(`Decision saved (revision ${res.entry.revision}).`);
+        await loadInvestigation();
+      }
+    } catch (err) {
+      if (err.status === 409) {
+        setConflictMsg(err.message || 'Stale edit conflict (409): record was updated by another analyst.');
+      } else {
+        setConflictMsg(err.message || 'Failed to save decision.');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const samples = activeAlert?.evidence_samples || (evidence?.items || []).slice(0, 6);
+  const evidenceRows = samples.map((ev) => ({
     cells: [
-      <span key="1"><code>{ev.source}</code></span>,
-      <span key="2" className="platform-pill">{ev.signal}</span>,
-      <span key="3">
-        <strong style={{ display: 'block', fontSize: '11px', color: '#64748b' }}>{ev.time}</strong>
-        "{ev.excerpt}"
-      </span>
-    ]
+      <code key="1">{ev.actor || ev.actor_ref || 'missing_actor'}</code>,
+      <span key="2" className={`platform-pill ${ev.platform}`}>{ev.platform}</span>,
+      <span key="3">{ev.text?.slice(0, 140)}</span>,
+    ],
   }));
-
-  const handleSaveDecision = () => {
-    // Optimistic concurrency check simulation
-    const nowIso = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
-    const newEntry = {
-      decision: decision,
-      analyst: analystName,
-      timestamp: nowIso,
-      note: notes
-    };
-
-    setAuditHistory([newEntry, ...auditHistory]);
-    setSaveStatus('Decision successfully recorded and committed to audit trail.');
-    setConcurrencyConflict(null);
-  };
 
   const primaryContent = (
     <div>
-      {/* Alert Rationale Panel */}
-      <div style={{ padding: '16px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '6px', marginBottom: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-          <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#b91c1c', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-            Alert Rationale & Threat Context
-          </span>
-          <span className="attention-badge critical">Attention: {alertData.attentionScore}/100</span>
+      {activeAlert ? (
+        <div className="inspector-box" style={{ marginBottom: '16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+            <strong style={{ fontSize: '14px', color: 'var(--color-navy-heading)' }}>
+              {activeAlert.topic_label || activeAlert.topic}
+            </strong>
+            <span className={`attention-badge ${(activeAlert.threat_level || activeAlert.severity || 'low').toLowerCase()} tabular-nums`}>
+              Score: {activeAlert.attention_score}/100
+            </span>
+          </div>
+          <div style={{ fontSize: '12.5px', color: 'var(--color-text-muted)', marginBottom: '10px' }}>
+            {(activeAlert.reasons || []).join(' · ')}
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px' }}>
+            {Object.entries(activeAlert.signals || {}).map(([k, v]) => (
+              <div key={k} style={{ padding: '8px', background: 'var(--color-bg-subtle)', border: '1px solid var(--color-border)', borderRadius: '4px' }}>
+                <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>{k.replace(/_/g, ' ')}</div>
+                <div className="tabular-nums" style={{ fontSize: '15px', fontWeight: 700, color: 'var(--color-navy-heading)' }}>
+                  {(Number(v) * 100).toFixed(0)}%
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
-        <p style={{ margin: 0, fontSize: '13px', color: '#7f1d1d', lineHeight: 1.5 }}>
-          {alertData.rationale}
-        </p>
-      </div>
-
-      {/* Multi-Signal Evidence Timeline */}
-      <h4 className="section-headline" style={{ marginBottom: '12px' }}>Multi-Signal Evidence Timeline</h4>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px', marginBottom: '16px' }}>
-        {/* Trend Evidence Card */}
-        <div style={{ padding: '12px', background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '6px' }}>
-          <strong style={{ fontSize: '12px', color: '#142838' }}>📈 Trend Evidence</strong>
-          <div style={{ fontSize: '18px', fontWeight: 700, color: '#b91c1c', margin: '4px 0' }}>+338% Surge</div>
-          <small style={{ color: '#64748b' }}>184 posts observed vs 42 baseline expected count in 2-hour window.</small>
+      ) : (
+        <div className="inspector-box" style={{ marginBottom: '16px' }}>
+          <strong>Case ID:</strong> <code>{targetId}</code>
+          {notFound && <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '4px' }}>No persisted investigation exists for this ID yet (HTTP 404). Submit a decision below to create it.</div>}
         </div>
+      )}
 
-        {/* Sentiment Polarity Card */}
-        <div style={{ padding: '12px', background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '6px' }}>
-          <strong style={{ fontSize: '12px', color: '#142838' }}>🎯 Sentiment & Tone</strong>
-          <div style={{ fontSize: '18px', fontWeight: 700, color: '#b45309', margin: '4px 0' }}>88% Negative</div>
-          <small style={{ color: '#64748b' }}>Heavy alarmist panic markers across both English and Hindi text.</small>
+      <h4 className="section-headline" style={{ marginBottom: '8px' }}>Audit trail</h4>
+      {invRecord?.audit_history?.length > 0 ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {invRecord.audit_history.map((a, i) => (
+            <div key={i} className="inspector-box">
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
+                <strong>{a.decision} (rev {a.revision})</strong>
+                <span className="tabular-nums" style={{ color: 'var(--color-text-muted)' }}>{a.timestamp}</span>
+              </div>
+              <div style={{ fontSize: '12px', color: 'var(--color-text-main)', marginTop: '4px' }}>
+                {a.analyst}: {a.note}
+              </div>
+            </div>
+          ))}
         </div>
-
-        {/* Audience Geographic Card */}
-        <div style={{ padding: '12px', background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '6px' }}>
-          <strong style={{ fontSize: '12px', color: '#142838' }}>👥 Audience Demographics</strong>
-          <div style={{ fontSize: '18px', fontWeight: 700, color: '#0369a1', margin: '4px 0' }}>Northern Grid Sector</div>
-          <small style={{ color: '#64748b' }}>80% of regional mentions geolocated to Sector 4 and NCR substations.</small>
+      ) : (
+        <div style={{ fontSize: '12.5px', color: 'var(--color-text-muted)' }}>
+          No recorded decisions yet.
         </div>
-
-        {/* Network Topology Card */}
-        <div style={{ padding: '12px', background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '6px' }}>
-          <strong style={{ fontSize: '12px', color: '#142838' }}>🕸️ Network Topology</strong>
-          <div style={{ fontSize: '18px', fontWeight: 700, color: '#6d28d9', margin: '4px 0' }}>CIB Coordination: 0.86</div>
-          <small style={{ color: '#64748b' }}>3 bot accounts with identical copypasta within 90-second propagation window.</small>
-        </div>
-      </div>
-
-      <div style={{ display: 'flex', gap: '10px' }}>
-        <button
-          className="btn-primary btn-small"
-          onClick={() => onNavigate('/reports')}
-        >
-          Include In Intelligence Report Preview →
-        </button>
-        <button
-          className="btn-secondary btn-small"
-          onClick={() => onNavigate('/network')}
-        >
-          Inspect Network Topology →
-        </button>
-      </div>
+      )}
     </div>
   );
 
   const inspectorContent = (
-    <div className="inspector-panel">
-      <div className="section-headline-row">
-        <h4 className="section-headline">Decision panel</h4>
+    <form onSubmit={handleInitializeAndSave} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h4 className="section-headline">Analyst decision</h4>
+        {invRecord && <span className="role-tag tabular-nums">Rev {invRecord.revision}</span>}
       </div>
-      <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 8px 0' }}>
-        Record formal analyst adjudication and defensible rationale.
-      </p>
 
-      {saveStatus && (
+      {statusMsg && (
         <div style={{ padding: '8px 10px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '4px', fontSize: '12px', color: '#166534' }}>
-          ✓ {saveStatus}
+          {statusMsg}
         </div>
       )}
-
-      {concurrencyConflict && (
-        <div style={{ padding: '10px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '4px', fontSize: '11.5px', color: '#92400e' }}>
-          <strong>Conflict Detected:</strong> A newer decision exists. Your draft notes have been preserved below.
-        </div>
-      )}
-
-      {/* Decision Selector */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-        <label style={{ fontSize: '11.5px', fontWeight: 600, color: '#475569', textTransform: 'uppercase' }}>Analyst Verdict</label>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
-          {['Confirm', 'Reject', 'Investigate'].map((opt) => (
-            <button
-              key={opt}
-              type="button"
-              className={`btn-toggle-view ${decision === opt ? 'active' : ''}`}
-              onClick={() => setDecision(opt)}
-              style={{ justifyContent: 'center', padding: '6px' }}
-            >
-              {opt}
+      {conflictMsg && (
+        <div className="state-banner error" style={{ borderRadius: '4px', fontSize: '12px' }} role="alert">
+          {conflictMsg}
+          <div style={{ marginTop: '6px' }}>
+            <button type="button" className="btn-secondary btn-small" onClick={loadInvestigation}>
+              Reload latest revision
             </button>
-          ))}
+          </div>
         </div>
+      )}
+
+      <div className="auth-form-field" style={{ marginBottom: '4px' }}>
+        <label htmlFor="inv-verdict">Verdict</label>
+        <select
+          id="inv-verdict"
+          className="scope-select"
+          value={decision}
+          onChange={(e) => setDecision(e.target.value)}
+        >
+          <option value="CONFIRMED">Confirmed (Escalate)</option>
+          <option value="INVESTIGATING">Investigating</option>
+          <option value="DISMISSED">Dismissed (False Positive)</option>
+        </select>
       </div>
 
-      {/* Analyst Name */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-        <label style={{ fontSize: '11.5px', fontWeight: 600, color: '#475569', textTransform: 'uppercase' }}>Analyst Identifier</label>
-        <input
-          type="text"
-          className="scope-input"
-          value={analystName}
-          onChange={(e) => setAnalystName(e.target.value)}
-        />
-      </div>
-
-      {/* Notes Field */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-        <label style={{ fontSize: '11.5px', fontWeight: 600, color: '#475569', textTransform: 'uppercase' }}>Adjudication Notes</label>
+      <div className="auth-form-field" style={{ marginBottom: '4px' }}>
+        <label htmlFor="inv-notes">Review notes</label>
         <textarea
-          rows={5}
+          id="inv-notes"
           className="scope-input"
+          rows={5}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="Record justification, attribution evidence, and recommendations..."
+          placeholder="Document rationale and evidence references..."
         />
       </div>
 
-      <button
-        className="btn-primary"
-        onClick={handleSaveDecision}
-        style={{ width: '100%', justifyContent: 'center' }}
-      >
-        Save Decision & Update Audit History
+      <button type="submit" className="btn-primary" disabled={saving}>
+        {saving ? 'Saving...' : invRecord ? 'Record Decision' : 'Create & Record Decision'}
       </button>
 
-      {/* Audit History */}
-      <div style={{ marginTop: '16px' }}>
-        <strong style={{ fontSize: '11.5px', color: '#142838', textTransform: 'uppercase' }}>Audit History & Prior Decisions</strong>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '8px' }}>
-          {auditHistory.map((entry, idx) => (
-            <div key={idx} style={{ padding: '8px 10px', background: 'var(--color-bg-subtle)', borderRadius: '4px', border: '1px solid var(--color-border)', fontSize: '11.5px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
-                <span className={`badge-status ${entry.decision === 'Confirm' ? 'critical' : entry.decision === 'Reject' ? 'ready' : 'pending'}`}>
-                  {entry.decision.toUpperCase()}
-                </span>
-                <span style={{ color: '#64748b' }}>{entry.timestamp}</span>
-              </div>
-              <div style={{ color: '#1e293b', fontWeight: 500, margin: '3px 0' }}>By: {entry.analyst}</div>
-              <p style={{ margin: 0, color: '#475569', fontStyle: 'italic' }}>"{entry.note}"</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
+      <button type="button" className="btn-secondary btn-small" onClick={() => onNavigate('/reports')}>
+        Export Versioned Report
+      </button>
+    </form>
   );
 
   return (
     <div className="screen-container">
-      <header className="screen-header">
+      <div className="screen-header">
         <div className="screen-route-meta">
-          <span className="route-pill">/investigations/:id</span>
-          <span className="section-kicker">Threat Operations</span>
+          <span className="route-pill">/investigations/{targetId}</span>
+          <span className="section-kicker">Case Review</span>
         </div>
-        <h1 className="screen-title">Investigation</h1>
-        <p className="screen-question">Does the evidence support the alert, and what should be recorded?</p>
-      </header>
+        <h1 className="screen-title">Investigation Workbench</h1>
+        <p className="screen-subtitle">
+          Optimistically locked analyst decisions with explicit revision tracking and audit trail.
+        </p>
+      </div>
 
       <ScreenCard
-        scopeFilters={[`Alert: ${alertData.title}`, 'All Evidence Types', 'Audited Scope']}
+        scopeFilters={[`Workspace: ${workspaceId}`, `Case: ${targetId}`, `Version: ${datasetVersion}`]}
         metricCards={[
-          { label: 'Attention score', value: `${alertData.attentionScore}/100`, sub: `${alertData.threatLevel} Priority` },
-          { label: 'Evidence records', value: alertData.evidenceRecordsCount, sub: 'Corpus in alert cluster' },
-          { label: 'Review status', value: alertData.reviewStatus, sub: 'Audit-logged state' }
+          { label: 'Revision', value: invRecord?.revision ?? 0, sub: notFound ? 'Unsaved' : 'Persisted' },
+          { label: 'Verdict', value: invRecord?.verdict || 'UNREVIEWED', sub: invRecord?.analyst || '—' },
+          { label: 'Sampled evidence', value: samples.length, sub: 'records attached' },
         ]}
         primaryContent={primaryContent}
         inspectorContent={inspectorContent}
-        evidenceColumns={['Source record', 'Signal', 'Event time']}
+        evidenceColumns={['Actor', 'Platform', 'Excerpt']}
         evidenceRows={evidenceRows}
-        evidenceTitle="Supporting Evidence Records"
+        evidenceTitle="Evidence window"
       />
     </div>
   );

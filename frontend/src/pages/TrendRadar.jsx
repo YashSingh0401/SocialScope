@@ -1,77 +1,44 @@
 import React, { useState } from 'react';
 import ScreenCard from '../components/ScreenCard';
+import { useFilters } from '../context/FilterContext';
 
-export default function TrendRadar({ trends, topics, onNavigate }) {
-  const [selectedTopicId, setSelectedTopicId] = useState('top-01');
+export default function TrendRadar({ trends, topics, isLoading = false, errorNotice = '', onNavigate }) {
+  const { datasetVersion, dateRange } = useFilters();
   const [showChartTable, setShowChartTable] = useState(false);
 
-  const risingTopicsCount = 2;
-  const currentVolume = 348;
-  const baselineWindow = '7-day EWMA (α=0.3)';
+  const timelinePoints = trends?.timeline || [];
+  const spikes = trends?.spike_alerts || [];
+  const topicList = topics?.topics || [];
 
-  const rankedTopics = [
-    {
-      id: 'top-01',
-      name: 'Critical Grid Blackout Claims',
-      growth: '+338%',
-      persistence: 'High (48h sustained)',
-      baselinePeriod: 'Previous 7 days',
-      baselineCount: 42,
-      currentCount: 184,
-      isSpike: true
-    },
-    {
-      id: 'top-02',
-      name: 'Official Infrastructure Status Bulletin',
-      growth: '+122%',
-      persistence: 'Medium (24h reactive)',
-      baselinePeriod: 'Previous 7 days',
-      baselineCount: 43,
-      currentCount: 96,
-      isSpike: true
-    },
-    {
-      id: 'top-03',
-      name: 'Citizen Fact-Check & Verification',
-      growth: '+45%',
-      persistence: 'Low (organic steady)',
-      baselinePeriod: 'Previous 7 days',
-      baselineCount: 47,
-      currentCount: 68,
-      isSpike: false
-    }
-  ];
+  const totalObserved = timelinePoints.reduce((acc, p) => acc + (p.volume_now || 0), 0);
+  const maxVal = Math.max(
+    ...timelinePoints.map((p) => Math.max(p.volume_now || 0, p.volume_baseline || 0)),
+    1
+  );
 
-  const currentTopic = rankedTopics.find((t) => t.id === selectedTopicId) || rankedTopics[0];
-
-  // Timeline for selected topic
-  const timelinePoints = [
-    { day: '2026-03-01', observed: 24, baseline: 20 },
-    { day: '2026-03-02', observed: 30, baseline: 22 },
-    { day: '2026-03-03', observed: 28, baseline: 24 },
-    { day: '2026-03-04', observed: 42, baseline: 28 },
-    { day: '2026-03-05', observed: 184, baseline: 42 },
-    { day: '2026-03-06', observed: 156, baseline: 70 },
-    { day: '2026-03-07', observed: 68, baseline: 85 }
-  ];
-
-  const maxVal = Math.max(...timelinePoints.map((p) => Math.max(p.observed, p.baseline)), 1);
-
-  const evidenceRows = rankedTopics.map((t) => ({
+  const evidenceRows = timelinePoints.map((p) => ({
     cells: [
-      <strong key="1" style={{ color: '#142838' }}>{t.name}</strong>,
-      <span key="2" style={{ color: t.isSpike ? '#b91c1c' : '#15803d', fontWeight: 700 }}>{t.growth}</span>,
-      <span key="3">{t.persistence}</span>
-    ]
+      <code key="1" className="tabular-nums">{String(p.day).slice(0, 10)}</code>,
+      <span key="2" className="tabular-nums">
+        <strong>{p.volume_now}</strong> vs baseline {Number(p.volume_baseline).toFixed(1)}
+      </span>,
+      <span key="3" className="tabular-nums">
+        <span className={`badge-status ${p.is_spike ? 'pending' : 'unassigned'}`}>
+          {p.is_spike ? 'SPIKE' : 'Normal'} ({(p.growth_rate * 100).toFixed(0)}%)
+        </span>
+      </span>,
+    ],
   }));
 
   const primaryContent = (
     <div>
       <div className="section-headline-row">
         <div>
-          <h4 className="section-headline">Observed and expected volume</h4>
-          <span style={{ fontSize: '12px', color: '#64748b' }}>
-            Overlay for topic: <strong>{currentTopic.name}</strong>
+          <h4 className="section-headline">Observed volume vs. EWMA baseline</h4>
+          <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+            {timelinePoints.length > 0
+              ? `Snapshot run ${trends?.run_id ? trends.run_id.slice(0, 8) : 'live'} comparing daily volume against moving baseline.`
+              : 'No trend buckets computed for this snapshot.'}
           </span>
         </div>
         <div className="view-controls">
@@ -92,138 +59,116 @@ export default function TrendRadar({ trends, topics, onNavigate }) {
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: '16px', fontSize: '11.5px', marginBottom: '8px', color: '#475569' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span style={{ width: '12px', height: '12px', background: 'var(--color-teal)', borderRadius: '2px' }} />
-          <span>Observed Volume</span>
+      {timelinePoints.length === 0 ? (
+        <div className="empty-data-state" style={{ padding: '24px' }}>
+          <div className="empty-data-title">No trend timeline available</div>
+          <p className="empty-data-desc">Import or ingest events to compute EWMA volume baselines.</p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span style={{ width: '16px', height: '0px', borderTop: '2px dashed #94a3b8' }} />
-          <span>Dynamic EWMA Baseline</span>
-        </div>
-      </div>
-
-      {!showChartTable ? (
-        <div className="chart-container" aria-label="Observed volume and baseline chart">
+      ) : !showChartTable ? (
+        <div className="chart-container" aria-label="Observed volume vs baseline plot">
           <div className="bar-chart-series">
             {timelinePoints.map((pt, idx) => {
-              const obsPct = Math.round((pt.observed / maxVal) * 100);
-              const basePct = Math.round((pt.baseline / maxVal) * 100);
+              const obsPct = Math.round(((pt.volume_now || 0) / maxVal) * 100);
+              const basePct = Math.round(((pt.volume_baseline || 0) / maxVal) * 100);
               return (
-                <div key={idx} className="bar-column" title={`${pt.day} | Observed: ${pt.observed}, Baseline: ${pt.baseline}`}>
-                  <span className="bar-value-tooltip">{pt.observed}</span>
-                  <div
-                    className="bar-baseline-marker"
-                    style={{ bottom: `${basePct}%` }}
-                    title={`Baseline: ${pt.baseline}`}
-                  />
-                  <div className="bar-fill" style={{ height: `${obsPct}%` }} />
-                  <span className="bar-label">{pt.day.slice(5)}</span>
+                <div key={idx} className="bar-column" title={`${pt.day}: ${pt.volume_now} observed vs ${Number(pt.volume_baseline).toFixed(1)} baseline`}>
+                  <span className="bar-value-tooltip tabular-nums">{pt.volume_now}</span>
+                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: '3px', height: '100%', width: '100%', justifyContent: 'center' }}>
+                    <div className="bar-fill" style={{ height: `${Math.max(3, basePct)}%`, background: '#94a3b8', width: '40%' }} />
+                    <div className="bar-fill" style={{ height: `${Math.max(4, obsPct)}%`, background: pt.is_spike ? '#b91c1c' : 'var(--color-teal)', width: '40%' }} />
+                  </div>
+                  <span className="bar-label tabular-nums">{String(pt.day).slice(5, 10)}</span>
                 </div>
               );
             })}
           </div>
+          <div style={{ display: 'flex', gap: '16px', marginTop: '8px', fontSize: '11.5px', color: 'var(--color-text-muted)' }}>
+            <span>Teal / Red: Observed count</span>
+            <span>Slate: Moving baseline</span>
+          </div>
         </div>
       ) : (
-        <table className="accessible-chart-table">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Observed Volume</th>
-              <th>Expected Baseline</th>
-              <th>Growth Ratio</th>
-            </tr>
-          </thead>
-          <tbody>
-            {timelinePoints.map((pt, idx) => (
-              <tr key={idx}>
-                <td>{pt.day}</td>
-                <td>{pt.observed}</td>
-                <td>{pt.baseline}</td>
-                <td>{((pt.observed / pt.baseline) * 100).toFixed(0)}%</td>
+        <div className="evidence-table-container">
+          <table className="evidence-table" aria-label="Trend buckets table">
+            <thead>
+              <tr>
+                <th>Day (UTC)</th>
+                <th>Observed</th>
+                <th>Baseline</th>
+                <th>Growth</th>
+                <th>Flag</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {timelinePoints.map((pt, i) => (
+                <tr key={i}>
+                  <td className="tabular-nums"><code>{String(pt.day).slice(0, 10)}</code></td>
+                  <td className="tabular-nums">{pt.volume_now}</td>
+                  <td className="tabular-nums">{Number(pt.volume_baseline).toFixed(2)}</td>
+                  <td className="tabular-nums">{(pt.growth_rate * 100).toFixed(1)}%</td>
+                  <td>{pt.is_spike ? 'Spike' : 'Normal'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-
-      <div style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
-        <button
-          className="btn-primary btn-small"
-          onClick={() => onNavigate('/topics')}
-        >
-          Open Topic Explorer for representative records →
-        </button>
-        <button
-          className="btn-secondary btn-small"
-          onClick={() => onNavigate('/narratives')}
-        >
-          Open Narrative Timeline →
-        </button>
-      </div>
     </div>
   );
 
   const inspectorContent = (
-    <div className="inspector-panel">
-      <div className="section-headline-row">
-        <h4 className="section-headline">Trend ranking</h4>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <h4 className="section-headline">Spike summary & active topics</h4>
+      <div className="inspector-box">
+        <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Active spike windows</div>
+        <div className="tabular-nums" style={{ fontSize: '20px', fontWeight: 700, color: spikes.length > 0 ? 'var(--color-danger)' : 'var(--color-navy-heading)' }}>
+          {spikes.length} / {timelinePoints.length} days
+        </div>
       </div>
-      <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 8px 0' }}>
-        Ranked by growth above baseline. Select to update plot.
-      </p>
 
-      <div className="ranking-list">
-        {rankedTopics.map((topic) => (
-          <div
-            key={topic.id}
-            className={`ranking-item ${selectedTopicId === topic.id ? 'selected' : ''}`}
-            onClick={() => setSelectedTopicId(topic.id)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter') setSelectedTopicId(topic.id); }}
-          >
-            <div className="ranking-title-row">
-              <span className="ranking-name">{topic.name}</span>
-              <span className="ranking-metric" style={{ color: topic.isSpike ? '#b91c1c' : '#007a78' }}>
-                {topic.growth}
-              </span>
-            </div>
-            <div className="ranking-sub">
-              Baseline: {topic.baselineCount} events ({topic.baselinePeriod})
-            </div>
-            <div style={{ fontSize: '11px', color: '#475569', marginTop: '4px' }}>
-              Current volume: <strong>{topic.currentCount}</strong> · {topic.persistence}
-            </div>
+      {topicList.slice(0, 4).map((t) => (
+        <div key={t.topic_id} className="inspector-box">
+          <strong style={{ fontSize: '12.5px', color: 'var(--color-navy-heading)' }}>{t.label}</strong>
+          <div className="tabular-nums" style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '4px' }}>
+            {t.size} events ({totalObserved > 0 ? ((t.size / totalObserved) * 100).toFixed(1) : '0.0'}% of window)
           </div>
-        ))}
-      </div>
+        </div>
+      ))}
+
+      <button type="button" className="btn-secondary btn-small" onClick={() => onNavigate('/topics')}>
+        Open Topic Explorer
+      </button>
     </div>
   );
 
   return (
     <div className="screen-container">
-      <header className="screen-header">
+      <div className="screen-header">
         <div className="screen-route-meta">
           <span className="route-pill">/trends</span>
-          <span className="section-kicker">Core Intelligence</span>
+          <span className="section-kicker">Velocity & Spikes</span>
         </div>
         <h1 className="screen-title">Trend Radar</h1>
-        <p className="screen-question">Which topics grew faster than their recent baseline, and did that growth last?</p>
-      </header>
+        <p className="screen-subtitle">
+          Compares observed UTC daily counts against historical moving baselines from the published snapshot.
+        </p>
+      </div>
 
       <ScreenCard
-        scopeFilters={['Daily bucket', 'Growth > 100%', 'All platforms']}
+        scopeFilters={[`Version: ${datasetVersion}`, `Window: ${dateRange}`]}
+        coverageLabel={`${timelinePoints.length} day buckets`}
+        errorNotice={errorNotice}
+        isLoading={isLoading}
         metricCards={[
-          { label: 'Rising topics', value: risingTopicsCount, sub: 'Exceeding baseline threshold' },
-          { label: 'Current volume', value: currentVolume.toLocaleString(), sub: 'Events in window' },
-          { label: 'Baseline window', value: baselineWindow, sub: 'Dynamic EWMA model' }
+          { label: 'Observed events', value: totalObserved.toLocaleString(), sub: `${timelinePoints.length} buckets` },
+          { label: 'Spike days flagged', value: spikes.length, sub: `of ${timelinePoints.length} days` },
+          { label: 'Clustered topics', value: topicList.length, sub: trends?.served_from || 'snapshot' },
         ]}
         primaryContent={primaryContent}
         inspectorContent={inspectorContent}
-        evidenceColumns={['Topic', 'Growth', 'Persistence']}
+        evidenceColumns={['Day (UTC)', 'Observed vs Baseline', 'Status']}
         evidenceRows={evidenceRows}
-        evidenceTitle="Trend Growth & Persistence Evidence"
+        evidenceTitle="Daily trend buckets"
       />
     </div>
   );

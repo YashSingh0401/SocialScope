@@ -42,6 +42,24 @@ class NERTests(unittest.TestCase):
         self.assertNotIn(('Neon Blog', 'PERSON'), by_label)
         self.assertFalse(any('isro.gov.in' in e['text'] for e in entities))
 
+    def test_onnx_multilingual_ner_discovers_unseen_en_and_hi_entities(self):
+        if not (self.extractor._onnx_ner and self.extractor._onnx_ner.is_available):
+            self.skipTest("Multilingual ONNX NER model not installed in .runtime/models/ner")
+
+        en_ents = {(e['text'], e['label']) for e in self.extractor.extract_entities(
+            "Sundar Pichai met Sam Altman in San Francisco to discuss Anthropic."
+        )}
+        self.assertIn(('Sundar Pichai', 'PERSON'), en_ents)
+        self.assertIn(('Sam Altman', 'PERSON'), en_ents)
+        self.assertIn(('San Francisco', 'LOCATION'), en_ents)
+        self.assertIn(('Anthropic', 'ORGANIZATION'), en_ents)
+
+        hi_ents = {(e['text'], e['label']) for e in self.extractor.extract_entities(
+            "विराट कोहली और रोहित शर्मा कल बेंगलुरु में अभ्यास करेंगे।"
+        )}
+        self.assertIn(('विराट कोहली', 'PERSON'), hi_ents)
+        self.assertIn(('बेंगलुरु', 'LOCATION'), hi_ents)
+
 
 if __name__ == '__main__':
     unittest.main()

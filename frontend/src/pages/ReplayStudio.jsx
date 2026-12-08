@@ -72,7 +72,7 @@ export default function ReplayStudio({ jobs = [], onOpenCreateReplay, onAction }
                     className="btn-secondary small"
                     onClick={() => handleControl(job.replay_id, 'resume')}
                   >
-                    ▶ Resume
+                    Resume
                   </button>
                 )}
                 {['queued', 'running', 'paused'].includes(job.status) && (

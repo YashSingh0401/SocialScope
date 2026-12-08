@@ -1,240 +1,167 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import ScreenCard from '../components/ScreenCard';
+import { api } from '../services/api';
 
 export default function ComparePlatforms({ onNavigate }) {
-  const [selectedPlatforms, setSelectedPlatforms] = useState({
-    x: true,
-    telegram: true,
-    reddit: true,
-    youtube: true,
-    instagram: false,
-    facebook: false
-  });
+  const [selected, setSelected] = useState(['reddit', 'youtube', 'telegram', 'x', 'instagram', 'facebook']);
+  const [data, setData] = useState(null);
+  const [showTable, setShowTable] = useState(false);
 
-  const [metricMode, setMetricMode] = useState('counts'); // 'counts' or 'share'
+  useEffect(() => {
+    api.getCompare(selected.join(',')).then(setData).catch(() => {});
+  }, [selected]);
 
-  const allPlatforms = [
-    { key: 'x', name: 'X (Twitter)', route: '/platforms/x', color: '#0f172a' },
-    { key: 'telegram', name: 'Telegram', route: '/platforms/telegram', color: '#0284c7' },
-    { key: 'reddit', name: 'Reddit', route: '/platforms/reddit', color: '#ea580c' },
-    { key: 'youtube', name: 'YouTube', route: '/platforms/youtube', color: '#dc2626' },
-    { key: 'instagram', name: 'Instagram', route: '/platforms/instagram', color: '#db2777' },
-    { key: 'facebook', name: 'Facebook', route: '/platforms/facebook', color: '#2563eb' }
-  ];
-
-  const activePlatforms = allPlatforms.filter((p) => selectedPlatforms[p.key]);
-
-  const togglePlatform = (key) => {
-    setSelectedPlatforms((prev) => {
-      const activeCount = Object.values(prev).filter(Boolean).length;
-      if (prev[key] && activeCount <= 2) return prev; // Keep at least two sources
-      return { ...prev, [key]: !prev[key] };
+  const togglePlatform = (code) => {
+    setSelected((prev) => {
+      if (prev.includes(code)) {
+        if (prev.length <= 2) return prev;
+        return prev.filter((p) => p !== code);
+      }
+      return [...prev, code];
     });
   };
 
-  const timelineDays = ['2026-03-01', '2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07'];
+  const series = data?.aligned_series || [];
+  const coverage = data?.coverage_by_source || [];
+  const maxTotal = Math.max(...series.map((s) => s.total || 0), 1);
 
-  const platformData = {
-    x: { total: 184, annotated: 172, sentiment: { pos: 28, neu: 36, neg: 108 }, daily: [14, 18, 16, 26, 112, 94, 38], interactions: 'Quote posts & Retweets' },
-    telegram: { total: 96, annotated: 92, sentiment: { pos: 12, neu: 16, neg: 64 }, daily: [6, 7, 8, 10, 44, 40, 18], interactions: 'Forward chains' },
-    reddit: { total: 68, annotated: 65, sentiment: { pos: 22, neu: 20, neg: 23 }, daily: [4, 5, 4, 6, 28, 22, 12], interactions: 'Thread comment trees' },
-    youtube: { total: 34, annotated: 32, sentiment: { pos: 8, neu: 10, neg: 14 }, daily: [0, 0, 0, 0, 14, 12, 8], interactions: 'Top comments & replies' },
-    instagram: { total: 28, annotated: 26, sentiment: { pos: 6, neu: 8, neg: 12 }, daily: [0, 0, 0, 0, 12, 10, 6], interactions: 'Media comments' },
-    facebook: { total: 22, annotated: 20, sentiment: { pos: 4, neu: 6, neg: 10 }, daily: [0, 0, 0, 0, 10, 8, 4], interactions: 'Reactions mix (Like, Angry)' }
-  };
+  const evidenceRows = coverage.map((c) => ({
+    cells: [
+      <button key="1" type="button" className="btn-link" onClick={() => onNavigate(`/platforms/${c.code}`)}>
+        {c.platform}
+      </button>,
+      <span key="2" className="tabular-nums">
+        {c.annotated_events} / {c.eligible_events} ({c.share_annotated})
+      </span>,
+      <span key="3" className="tabular-nums">
+        Pos {c.sentiment?.positive ?? 0} · Neu {c.sentiment?.neutral ?? 0} · Neg {c.sentiment?.negative ?? 0} ({c.dominant_tone})
+      </span>,
+    ],
+  }));
 
-  const evidenceRows = activePlatforms.map((p) => {
-    const d = platformData[p.key];
-    const sharePct = d.total > 0 ? `${((d.annotated / d.total) * 100).toFixed(1)}%` : '0%';
-    return {
-      cells: [
-        <div key="1" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span className={`platform-pill ${p.key}`}>{p.name}</span>
-          <button
-            className="btn-tiny"
-            onClick={(e) => { e.stopPropagation(); onNavigate(p.route); }}
-          >
-            Open page →
-          </button>
-        </div>,
-        <span key="2">
-          <strong>{d.total}</strong> distinct events ({d.interactions})
-        </span>,
-        <span key="3">
-          <strong>{sharePct}</strong> ({d.annotated} annotated / {d.total} eligible)
-        </span>
-      ],
-      route: p.route
-    };
-  });
+  const allCodes = [
+    { code: 'reddit', label: 'Reddit' },
+    { code: 'youtube', label: 'YouTube' },
+    { code: 'telegram', label: 'Telegram' },
+    { code: 'x', label: 'X' },
+    { code: 'instagram', label: 'Instagram' },
+    { code: 'facebook', label: 'Facebook' },
+  ];
 
   const primaryContent = (
     <div>
       <div className="section-headline-row">
         <div>
-          <h4 className="section-headline">Aligned activity series (Small Multiples)</h4>
-          <span style={{ fontSize: '12px', color: '#64748b' }}>
-            Aligned to identical daily time buckets. Compare velocity spikes across platforms.
+          <h4 className="section-headline">Aligned cross-platform activity</h4>
+          <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+            Common window: {data?.common_window || 'UTC'} ({data?.covered_days ?? 0} days)
           </span>
         </div>
         <div className="view-controls">
-          <button
-            type="button"
-            className={`btn-toggle-view ${metricMode === 'counts' ? 'active' : ''}`}
-            onClick={() => setMetricMode('counts')}
-          >
-            Raw Counts
+          <button type="button" className={`btn-toggle-view ${!showTable ? 'active' : ''}`} onClick={() => setShowTable(false)}>
+            Chart
           </button>
-          <button
-            type="button"
-            className={`btn-toggle-view ${metricMode === 'share' ? 'active' : ''}`}
-            onClick={() => setMetricMode('share')}
-          >
-            % Period Share
+          <button type="button" className={`btn-toggle-view ${showTable ? 'active' : ''}`} onClick={() => setShowTable(true)}>
+            Table view
           </button>
         </div>
       </div>
 
-      {/* Platform Multi-select checklist */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '16px' }}>
-        {allPlatforms.map((p) => {
-          const isChecked = selectedPlatforms[p.key];
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '14px' }}>
+        {allCodes.map((p) => {
+          const active = selected.includes(p.code);
           return (
             <button
-              key={p.key}
+              key={p.code}
               type="button"
-              className={`btn-toggle-view ${isChecked ? 'active' : ''}`}
-              onClick={() => togglePlatform(p.key)}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+              className={`btn-toggle-view ${active ? 'active' : ''}`}
+              onClick={() => togglePlatform(p.code)}
             >
-              <span>{isChecked ? '✓' : '＋'}</span>
-              <span>{p.name}</span>
+              {p.label}
             </button>
           );
         })}
       </div>
 
-      {/* Small Multiples Cards Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '14px' }}>
-        {activePlatforms.map((p) => {
-          const d = platformData[p.key];
-          const maxDay = Math.max(...d.daily, 1);
-          return (
-            <div
-              key={p.key}
-              style={{
-                padding: '14px',
-                background: '#ffffff',
-                border: '1px solid var(--color-border)',
-                borderRadius: '6px',
-                cursor: 'pointer'
-              }}
-              onClick={() => onNavigate(p.route)}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <strong style={{ fontSize: '13.5px', color: '#142838' }}>{p.name}</strong>
-                <span className="badge-status ready">{d.total} events</span>
-              </div>
-
-              {/* Mini bar chart */}
-              <div style={{ display: 'flex', alignItems: 'flex-end', gap: '6px', height: '60px', paddingBottom: '4px', borderBottom: '1px solid #e2e8f0' }}>
-                {d.daily.map((val, idx) => {
-                  const hPct = val > 0 ? Math.round((val / maxDay) * 100) : 0;
-                  return (
-                    <div key={idx} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
-                      <div
-                        style={{
-                          width: '100%',
-                          height: val > 0 ? `${hPct}%` : '2px',
-                          background: val === 0 ? '#e2e8f0' : 'var(--color-teal)',
-                          borderRadius: '1px 1px 0 0'
-                        }}
-                        title={`${timelineDays[idx]}: ${val} events`}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Sentiment Proportions Breakdown */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11px', color: '#475569', marginTop: '8px' }}>
-                <span>Sentiment:</span>
-                <span style={{ color: '#15803d', fontWeight: 600 }}>{d.sentiment.pos} Pos</span> ·
-                <span style={{ color: '#64748b' }}>{d.sentiment.neu} Neu</span> ·
-                <span style={{ color: '#b91c1c', fontWeight: 600 }}>{d.sentiment.neg} Neg</span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      {!showTable ? (
+        <div className="chart-container">
+          <div className="bar-chart-series">
+            {series.map((pt, idx) => {
+              const pct = Math.round(((pt.total || 0) / maxTotal) * 100);
+              return (
+                <div key={idx} className="bar-column" title={`${pt.date}: ${pt.total} total events`}>
+                  <span className="bar-value-tooltip tabular-nums">{pt.total}</span>
+                  <div className="bar-fill" style={{ height: `${Math.max(4, pct)}%` }} />
+                  <span className="bar-label tabular-nums">{String(pt.date).slice(5, 10)}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <div className="evidence-table-container">
+          <table className="evidence-table" aria-label="Aligned daily counts">
+            <thead>
+              <tr>
+                <th>Date (UTC)</th>
+                {selected.map((code) => <th key={code}>{code}</th>)}
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {series.map((pt, i) => (
+                <tr key={i}>
+                  <td className="tabular-nums"><code>{pt.date}</code></td>
+                  {selected.map((code) => <td key={code} className="tabular-nums">{pt[code] ?? 0}</td>)}
+                  <td className="tabular-nums"><strong>{pt.total}</strong></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 
   const inspectorContent = (
-    <div className="inspector-panel">
-      <div className="section-headline-row">
-        <h4 className="section-headline">Coverage by source</h4>
-      </div>
-      <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 8px 0' }}>
-        Cross-platform denominator and enrichment rates.
-      </p>
-
-      <div className="ranking-list">
-        {activePlatforms.map((p) => {
-          const d = platformData[p.key];
-          return (
-            <div
-              key={p.key}
-              className="ranking-item"
-              onClick={() => onNavigate(p.route)}
-            >
-              <div className="ranking-title-row">
-                <span className="ranking-name">{p.name}</span>
-                <span className="ranking-metric">{((d.annotated / d.total) * 100).toFixed(0)}%</span>
-              </div>
-              <div className="ranking-sub">
-                Eligible: {d.total} / Annotated: {d.annotated}
-              </div>
-              <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
-                Interactions: {d.interactions}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div style={{ padding: '10px', background: 'var(--color-bg-subtle)', borderRadius: '4px', border: '1px solid var(--color-border)', fontSize: '11.5px', color: '#475569' }}>
-        <strong>Cross-Platform Signal:</strong> Twitter and Telegram show synchronous emergence at 08:00 UTC, while Reddit fact-checking appeared 15 minutes later.
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      <h4 className="section-headline">Cross-platform evidence</h4>
+      {(data?.evidence_records || []).slice(0, 4).map((ev, i) => (
+        <div key={i} className="inspector-box" style={{ fontSize: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <strong>{ev.platform}</strong>
+            <span className="tabular-nums" style={{ color: 'var(--color-text-muted)' }}>{ev.time}</span>
+          </div>
+          <div style={{ marginTop: '4px' }}><code>{ev.actor}</code>: {ev.excerpt}</div>
+        </div>
+      ))}
     </div>
   );
 
   return (
     <div className="screen-container">
-      <header className="screen-header">
+      <div className="screen-header">
         <div className="screen-route-meta">
           <span className="route-pill">/compare</span>
-          <span className="section-kicker">Threat Operations</span>
+          <span className="section-kicker">Cross-Source Reconciliation</span>
         </div>
-        <h1 className="screen-title">Compare platforms</h1>
-        <p className="screen-question">How does discussion of one topic differ across selected platforms?</p>
-      </header>
+        <h1 className="screen-title">Compare Platforms</h1>
+        <p className="screen-subtitle">
+          Aligns UTC daily buckets and annotation denominators across selected social platforms.
+        </p>
+      </div>
 
       <ScreenCard
-        scopeFilters={['Topic: Blackout Claims', `${activePlatforms.length} Platforms Selected`, 'Common 7-Day Window']}
+        scopeFilters={[`Selected: ${selected.length} platforms`, `Window: ${data?.common_window || 'UTC'}`]}
         metricCards={[
-          { label: 'Sources selected', value: activePlatforms.length, sub: 'Active small multiples' },
-          { label: 'Common window', value: '2026-03-01 to 03-07', sub: 'Synchronized baseline' },
-          { label: 'Covered days', value: 7, sub: 'Zero collection gaps' }
+          { label: 'Sources compared', value: selected.length, sub: `${data?.covered_days ?? 0} aligned days` },
+          { label: 'Total aligned volume', value: series.reduce((a, b) => a + (b.total || 0), 0), sub: 'events across window' },
         ]}
         primaryContent={primaryContent}
         inspectorContent={inspectorContent}
-        evidenceColumns={['Platform', 'Eligible events', 'Share annotated']}
+        evidenceColumns={['Platform', 'Annotated / Eligible', 'Sentiment Distribution']}
         evidenceRows={evidenceRows}
-        evidenceTitle="Cross-Platform Comparative Evidence"
-        onRowClick={(row) => {
-          if (row.route) onNavigate(row.route);
-        }}
+        evidenceTitle="Source denominators"
       />
     </div>
   );

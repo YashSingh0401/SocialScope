@@ -10,3 +10,15 @@ tokenizers==0.23.3
 numpy==2.3.5
 scikit-learn>=1.4.0
 networkx>=3.2.0
+
+# Phase 1 ML Enhancements
+sentence-transformers>=2.2.0
+# fasttext requires MSVC build tools on Windows - optional
+# fasttext>=0.9.3
+transformers<5.0.0,>=4.6.0
+optimum[onnxruntime]>=1.19.0
+
+# Phase 2 ML Enhancements
+bertopic>=0.16.0
+umap-learn>=0.5.0
+hdbscan>=0.8.0

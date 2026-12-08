@@ -43,19 +43,35 @@ def ensure_default_admin() -> dict | None:
     admin_id = "usr_admin_default"
 
     with connect() as conn:
-        existing = conn.execute(
+        existing_by_id = conn.execute(
+            "SELECT user_id, email, password_hash FROM users WHERE user_id = %s",
+            (admin_id,),
+        ).fetchone()
+        existing_by_email = conn.execute(
             "SELECT user_id, email, display_name FROM users WHERE email = %s",
             (admin_email,),
         ).fetchone()
-        if not existing:
+
+        if existing_by_id and not existing_by_email:
+            conn.execute(
+                "UPDATE users SET email = %s, password_hash = %s WHERE user_id = %s",
+                (admin_email, hash_password(admin_password), admin_id),
+            )
+            uid = admin_id
+        elif existing_by_email:
+            uid = existing_by_email["user_id"]
+            if not verify_password(admin_password, existing_by_email.get("password_hash", "") if "password_hash" in existing_by_email else ""):
+                conn.execute(
+                    "UPDATE users SET password_hash = %s WHERE user_id = %s",
+                    (hash_password(admin_password), uid),
+                )
+        else:
             conn.execute(
                 """INSERT INTO users (user_id, email, display_name, password_hash)
                    VALUES (%s, %s, %s, %s) ON CONFLICT (email) DO NOTHING""",
                 (admin_id, admin_email, "Workspace Admin", hash_password(admin_password)),
             )
             uid = admin_id
-        else:
-            uid = existing["user_id"]
 
         conn.execute(
             """INSERT INTO workspaces (workspace_id, name, created_by)

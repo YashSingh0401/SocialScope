@@ -8,12 +8,14 @@ from pathlib import Path
 
 import httpx
 
+from backend.app.db.connection import _load_env_fallback
 from connectors.reddit import RedditConnector
 from connectors.youtube import YouTubeConnector
 from connectors.telegram import TelegramConnector
 
 
 def main():
+    _load_env_fallback()
     parser = argparse.ArgumentParser(
         description="Ingest live social events from Reddit, YouTube, or Telegram into SocialScope"
     )

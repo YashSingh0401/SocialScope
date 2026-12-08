@@ -1,11 +1,12 @@
 """Comprehensive ML evaluation and benchmarking experiment runner."""
 import json
 import time
+import os
 from pathlib import Path
 from statistics import mean
 
 from ml.pipeline import Analyzer
-from ml.embeddings.embedder import TextEmbedder
+from ml.embeddings.embedder import TextEmbedder, get_embedder
 from ml.topics.clustering import TopicClusterer
 from ml.topics.labeling import TopicLabeler
 from ml.trends.detector import TrendDetector
@@ -15,6 +16,11 @@ from ml.evaluation.topic_metrics import evaluate_topic_clustering
 from ml.evaluation.trend_metrics import evaluate_trend_detector
 
 _URL_LEAK_TOKENS = {'http', 'https', 'goo', 'gle', 'youtu', 'www'}
+
+_EMBEDDER_BACKEND = os.environ.get("SOCIALSCOPE_EMBEDDER_BACKEND", "auto")
+_EMBEDDER_DIM = int(os.environ.get("SOCIALSCOPE_EMBEDDER_DIM", "384"))
+_EMBEDDER_MODEL = os.environ.get("SOCIALSCOPE_EMBEDDER_MODEL", "all-MiniLM-L6-v2")
+_EMBEDDER_DISTANCE_THRESHOLD = float(os.environ.get("SOCIALSCOPE_EMBEDDER_DISTANCE_THRESHOLD", "0.70"))
 
 
 def _evaluate_nlp_cases(analyzer: Analyzer, cases: list[dict], calibrated: bool = False) -> dict:
@@ -108,11 +114,13 @@ def _evaluate_nlp_cases(analyzer: Analyzer, cases: list[dict], calibrated: bool 
     }
 
 
-def _evaluate_topics(events: list[dict], distance_threshold: float = 0.95) -> dict:
-    embedder = TextEmbedder()
+def _evaluate_topics(events: list[dict], distance_threshold: float = None) -> dict:
+    embedder = get_embedder(backend=_EMBEDDER_BACKEND, dimension=_EMBEDDER_DIM, model_name=_EMBEDDER_MODEL)
     texts = [e.get('text', '') for e in events]
     embeddings = embedder.fit_transform(texts)
-    clusterer = TopicClusterer(embedder=embedder, min_samples=2, distance_threshold=distance_threshold)
+    env_thresh = os.environ.get("SOCIALSCOPE_EMBEDDER_DISTANCE_THRESHOLD")
+    effective_threshold = distance_threshold if distance_threshold is not None else (float(env_thresh) if env_thresh else None)
+    clusterer = TopicClusterer(embedder=embedder, min_samples=2, distance_threshold=effective_threshold)
     cluster_res = clusterer.cluster_events(events)
     labeler = TopicLabeler(top_k_keywords=5)
 
@@ -156,24 +164,42 @@ def run_full_evaluation():
     # 2. Expanded Multilingual, Contagion, Calibration & NER Benchmark
     suite = json.loads((root / 'data/samples/ml_benchmark_suite.json').read_text(encoding='utf-8'))
     benchmark_eval = _evaluate_nlp_cases(analyzer, suite['nlp_cases'], calibrated=True)
-    # 3. Phase 1 Robustness Benchmark (Hinglish, sarcasm, code-switching)
-    phase1_cases = json.loads((root / 'data/samples/new_benchmark_cases.json').read_text(encoding='utf-8'))
-    phase1_eval = _evaluate_nlp_cases(analyzer, phase1_cases['nlp_cases'])
-    # Merge both benchmarks for comprehensive reporting
-    combined_eval = _evaluate_nlp_cases(analyzer, suite['nlp_cases'] + phase1_cases['nlp_cases'])
 
-    # 3. Topic Clustering Benchmark (Multi-topic suite + real YouTube sample)
-    topic_eval = _evaluate_topics(suite['topic_cases'])
-    # 4. Phase 1 Robustness Benchmark (Hinglish, sarcasm, code-switching)
+    # 3. Hinglish, Sarcasm & Code-Switching Robustness Benchmark
     phase1_cases = json.loads((root / 'data/samples/new_benchmark_cases.json').read_text(encoding='utf-8'))
-    phase1_eval = _evaluate_nlp_cases(analyzer, phase1_cases['nlp_cases'])
-    # Merge both benchmarks for comprehensive reporting
-    combined_eval = _evaluate_nlp_cases(analyzer, suite['nlp_cases'] + phase1_cases['nlp_cases'])
+    hinglish_eval = _evaluate_nlp_cases(analyzer, phase1_cases['nlp_cases'], calibrated=True)
+
+    # 4. Emotion & ONNX Toxicity Probe Checks
+    emotion_probes = [
+        ("I hate this corrupt scandal! Boycott this terrible liar!", "anger"),
+        ("Huge victory! Congratulations on this wonderful success!", "joy"),
+        ("This shocking twist completely surprised everyone!", "surprise"),
+        ("मुझे बहुत खुशी और गर्व है इस बड़ी जीत पर।", "joy"),
+    ]
+    emotion_hits = 0
+    for txt, exp_emo in emotion_probes:
+        if analyzer.analyze(txt).get('emotion') == exp_emo:
+            emotion_hits += 1
+
+    tox_model = analyzer.toxicity
+    tox_onnx_active = bool(tox_model and tox_model._session and tox_model._tokenizer)
+    toxic_res = analyzer.analyze("You are a stupid idiot and I hate everything you stand for!")
+    benign_res = analyzer.analyze("The metro service arrived on time today.")
+    toxicity_eval = {
+        'onnx_active': tox_onnx_active,
+        'toxic_flagged': bool(toxic_res.get('is_toxic')),
+        'toxic_score': round(float(toxic_res.get('toxicity_score', 0.0)), 4),
+        'benign_flagged': bool(benign_res.get('is_toxic')),
+        'benign_score': round(float(benign_res.get('toxicity_score', 0.0)), 4),
+    }
+
+    # 5. Topic Clustering Benchmark (Multi-topic suite + real YouTube sample)
+    topic_eval = _evaluate_topics(suite['topic_cases'])
     youtube_raw = json.loads((root / 'data/samples/live_youtube.json').read_text(encoding='utf-8'))
     youtube_events = [{'event_id': d['source_id'], 'text': d['text']} for d in youtube_raw]
     youtube_topic_eval = _evaluate_topics(youtube_events)
 
-    # 4. Trend Spike Detection Benchmark (sudden, sustained plateau, and noise suites)
+    # 6. Trend Spike Detection Benchmark (sudden, sustained plateau, and noise suites)
     trend_suites_report = {}
     all_tp_recalls = []
     for ts in suite['trend_suites']:
@@ -189,7 +215,7 @@ def run_full_evaluation():
 
     primary_trend_eval = trend_suites_report['sudden_and_sustained_surge']
 
-    # 5. Attention Calibrator check
+    # 7. Attention Calibrator check
     calibrator = AttentionCalibrator()
     cal_eval = calibrator.calibrate_weights([
         {'attention_score': 82, 'expected_severity': 'CRITICAL'},
@@ -198,10 +224,27 @@ def run_full_evaluation():
         {'attention_score': 12, 'expected_severity': 'LOW'},
     ])
 
+    ner_onnx_active = bool(getattr(analyzer.ner, '_onnx_ner', None) and analyzer.ner._onnx_ner.is_available)
+    ner_en_ents = {(e['text'], e['label']) for e in analyzer.ner.extract_entities("Sundar Pichai met Sam Altman in San Francisco to discuss Anthropic.")}
+    ner_hi_ents = {(e['text'], e['label']) for e in analyzer.ner.extract_entities("विराट कोहली और रोहित शर्मा कल बेंगलुरु में अभ्यास करेंगे।")}
+    ner_neural_eval = {
+        'onnx_active': ner_onnx_active,
+        'en_unseen_hits': sum(1 for item in [('Sundar Pichai', 'PERSON'), ('San Francisco', 'LOCATION'), ('Anthropic', 'ORGANIZATION')] if item in ner_en_ents),
+        'hi_unseen_hits': sum(1 for item in [('विराट कोहली', 'PERSON'), ('बेंगलुरु', 'LOCATION')] if item in ner_hi_ents),
+    }
+
     report = {
         'timestamp': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
         'nlp_smoke_evaluation': smoke_eval,
         'nlp_benchmark_evaluation': benchmark_eval,
+        'hinglish_robustness_evaluation': hinglish_eval,
+        'emotion_evaluation': {
+            'hf_onnx_active': bool(getattr(analyzer.emotion._hf_model, 'is_available', False)),
+            'probe_count': len(emotion_probes),
+            'probe_accuracy': round(emotion_hits / len(emotion_probes), 4),
+        },
+        'toxicity_evaluation': toxicity_eval,
+        'ner_neural_evaluation': ner_neural_eval,
         'topic_clustering_evaluation': topic_eval,
         'youtube_topic_evaluation': youtube_topic_eval,
         'trend_detection_evaluation': primary_trend_eval,

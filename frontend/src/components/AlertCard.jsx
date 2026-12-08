@@ -1,7 +1,21 @@
 import React from 'react';
 import { getThreatColor, getScoreColor, formatDate } from '../utils/formatters';
+import { sanitizeHtml } from '../utils/security';
 
-export default function AlertCard({ alert, onInvestigate, onExportBrief }) {
+// Whitelist of safe HTML tags and attributes for user-generated content
+const SAFE_TAGS = ['b', 'i', 'strong', 'em', 'code', 'span', 'br'];
+const SAFE_ATTR = ['class', 'style'];
+
+function sanitizeText(text) {
+  if (typeof text !== 'string') return String(text || '');
+  // Escape HTML entities to prevent XSS
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#x27;');
+}
   const threatColors = getThreatColor(alert.threat_level);
   const scoreColor = getScoreColor(alert.attention_score);
   const pz = alert.patient_zero;
@@ -23,7 +37,7 @@ export default function AlertCard({ alert, onInvestigate, onExportBrief }) {
                 borderColor: threatColors.border
               }}
             >
-              {alert.threat_level || 'LOW'}
+              {sanitizeText(alert.threat_level) || 'LOW'}
             </span>
             <div className="attention-meter-container">
               <span className="meter-label">Attention Score</span>
@@ -43,12 +57,12 @@ export default function AlertCard({ alert, onInvestigate, onExportBrief }) {
 
             {cib?.is_coordinated && (
               <span className="cib-pill">
-                🤖 Coordinated Campaign
+                {sanitizeText('🤖 Coordinated Campaign')}
               </span>
             )}
           </div>
 
-          <h3 className="alert-topic-name">{alert.topic_label || alert.topic || 'General Anomaly'}</h3>
+          <h3 className="alert-topic-name">{sanitizeText(alert.topic_label || alert.topic || 'General Anomaly')}</h3>
         </div>
 
         <div className="alert-actions">
@@ -57,7 +71,7 @@ export default function AlertCard({ alert, onInvestigate, onExportBrief }) {
               className="btn-secondary small"
               onClick={() => onInvestigate(alert)}
             >
-              🔍 Deep Dive
+              Deep Dive
             </button>
           )}
           {onExportBrief && (
@@ -65,7 +79,7 @@ export default function AlertCard({ alert, onInvestigate, onExportBrief }) {
               className="btn-primary small"
               onClick={() => onExportBrief(alert)}
             >
-              📄 Brief
+              Brief
             </button>
           )}
         </div>
@@ -77,7 +91,7 @@ export default function AlertCard({ alert, onInvestigate, onExportBrief }) {
           {(alert.reasons || alert.signals || [
             'Multi-signal anomaly triggered by attention engine velocity scoring.'
           ]).map((r, i) => (
-            <li key={i}>{r}</li>
+            <li key={i}>{sanitizeText(r)}</li>
           ))}
         </ul>
       </div>
@@ -90,7 +104,7 @@ export default function AlertCard({ alert, onInvestigate, onExportBrief }) {
               <strong>{pz.actor_ref || 'Unknown Actor'}</strong> on <em>{pz.platform || 'Platform'}</em>
               <small className="subbox-time"> · {formatDate(pz.timestamp)}</small>
             </p>
-            <p className="subbox-quote">"{pz.text}"</p>
+            <p className="subbox-quote">{sanitizeText(pz.text)}</p>
           </div>
         )}
 

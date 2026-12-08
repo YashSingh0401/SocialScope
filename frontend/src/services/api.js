@@ -1,107 +1,140 @@
+const TOKEN_STORAGE_KEY = 'socialscope_session_token';
+
+export function getStoredToken() {
+  try {
+    // Use sessionStorage as a more secure fallback than localStorage.
+    // sessionStorage is cleared on tab/window close, reducing the window
+    // of opportunity for token theft via XSS. In production, prefer
+    // httpOnly cookies set by the backend, with this as client-side fallback.
+    return sessionStorage.getItem(TOKEN_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setStoredToken(token) {
+  try {
+    if (token) sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+    else sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // ignore storage restriction
+  }
+}
+
+export class ApiError extends Error {
+  constructor(message, status, requestId = null) {
+    super(message);
+    this.status = status;
+    this.requestId = requestId;
+  }
+}
+
 export async function request(path, options = {}) {
-  const url = path;
+  const token = getStoredToken();
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(options.headers || {}),
+  };
+
   const config = {
     ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {})
-    }
+    headers,
   };
   if (options.body && typeof options.body !== 'string') {
     config.body = JSON.stringify(options.body);
   }
 
-  const res = await fetch(url, config);
-  let data;
-  try {
-    data = await res.json();
-  } catch {
-    throw new Error('Server did not return valid JSON. Verify backend is running.');
+  const res = await fetch(path, config);
+  const contentType = res.headers.get('content-type') || '';
+
+  let data = null;
+  if (contentType.includes('application/json')) {
+    try {
+      data = await res.json();
+    } catch {
+      throw new ApiError('Invalid JSON response from backend', res.status);
+    }
+  } else {
+    const text = await res.text();
+    if (!res.ok) throw new ApiError(text || `HTTP ${res.status}`, res.status);
+    return text;
   }
 
   if (!res.ok) {
-    const msg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail || data);
-    throw new Error(msg || `Request failed with status ${res.status}`);
+    const msg =
+      typeof data?.detail === 'string'
+        ? data.detail
+        : JSON.stringify(data?.detail || data || `Request failed (${res.status})`);
+    throw new ApiError(msg, res.status, data?.request_id || res.headers.get('X-Request-ID'));
   }
   return data;
 }
 
 export const api = {
-  getOverview: (query = '') => request(`/analytics/overview${query ? '?' + query : ''}`),
-  getEvents: (query = '', limit = 20, offset = 0) => request(`/analytics/events?limit=${limit}&offset=${offset}${query ? '&' + query : ''}`),
-  getTopics: (limit = 200) => request(`/analytics/topics?limit=${limit}`),
-  getTrends: () => request('/analytics/trends'),
-  getNetwork: (limit = 200) => request(`/analytics/network?limit=${limit}`),
-  getAlerts: (limit = 200) => request(`/analytics/alerts?limit=${limit}`),
-  getReport: (alertId) => request(`/analytics/reports/${encodeURIComponent(alertId)}`),
-  generateReport: (payload) => request('/analytics/reports', { method: 'POST', body: payload }),
-  getAudience: () => request('/analytics/audience'),
-  getNarrative: (limit = 300) => request(`/analytics/narrative?limit=${limit}`),
-  getInvestigations: () => request('/analytics/investigations'),
-  getInvestigation: (id) => request(`/analytics/investigations/${encodeURIComponent(id)}`),
-  postInvestigation: (payload) => request('/analytics/investigations', { method: 'POST', body: payload }),
+  // Auth & Workspace Shell
+  login: (email, password) =>
+    request('/v1/auth/session', { method: 'POST', body: { email, password } }),
+  register: (email, display_name, password) =>
+    request('/v1/auth/register', { method: 'POST', body: { email, display_name, password } }),
+  logout: () => request('/v1/auth/session', { method: 'DELETE' }),
+  me: () => request('/v1/auth/me'),
+  listWorkspaces: () => request('/v1/workspaces'),
+  createWorkspace: (name, workspace_id = null) =>
+    request('/v1/workspaces', { method: 'POST', body: { name, ...(workspace_id ? { workspace_id } : {}) } }),
+  acceptInvite: (token) => request(`/v1/invites/${encodeURIComponent(token)}/accept`, { method: 'POST' }),
+
+  // Scoped v1 Dataset & Jobs
+  v1ListDatasets: (wid, signal) => request(`/v1/workspaces/${encodeURIComponent(wid)}/datasets`, { signal }),
+  v1CreateDataset: (wid, payload) =>
+    request(`/v1/workspaces/${encodeURIComponent(wid)}/datasets`, { method: 'POST', body: payload }),
+  v1ImportVersion: (wid, dsId, payload, idempotencyKey) =>
+    request(`/v1/workspaces/${encodeURIComponent(wid)}/datasets/${encodeURIComponent(dsId)}/versions/imports`, {
+      method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
+      body: payload,
+    }),
+  v1GetJob: (wid, jobId) =>
+    request(`/v1/workspaces/${encodeURIComponent(wid)}/jobs/${encodeURIComponent(jobId)}`),
+
+  // Scoped v1 Read APIs
+  v1GetOverview: (wid, query = '', signal) =>
+    request(`/v1/workspaces/${encodeURIComponent(wid)}/analytics/overview${query ? '?' + query : ''}`, { signal }),
+  v1GetTopics: (wid, query = '', signal) =>
+    request(`/v1/workspaces/${encodeURIComponent(wid)}/topics${query ? '?' + query : ''}`, { signal }),
+  v1GetTrends: (wid, query = '', signal) =>
+    request(`/v1/workspaces/${encodeURIComponent(wid)}/trends${query ? '?' + query : ''}`, { signal }),
+  v1GetNetwork: (wid, query = '', signal) =>
+    request(`/v1/workspaces/${encodeURIComponent(wid)}/network${query ? '?' + query : ''}`, { signal }),
+  v1GetAlerts: (wid, query = '', signal) =>
+    request(`/v1/workspaces/${encodeURIComponent(wid)}/alerts${query ? '?' + query : ''}`, { signal }),
+  v1GetEvidence: (wid, query = '', signal) =>
+    request(`/v1/workspaces/${encodeURIComponent(wid)}/evidence${query ? '?' + query : ''}`, { signal }),
+  v1GetPlatform: (wid, platform, query = '', signal) =>
+    request(`/v1/workspaces/${encodeURIComponent(wid)}/analytics/platforms/${encodeURIComponent(platform)}${query ? '?' + query : ''}`, { signal }),
+
+  // Scoped v1 Investigations & Exports
+  v1ListInvestigations: (wid) => request(`/v1/workspaces/${encodeURIComponent(wid)}/investigations`),
+  v1GetInvestigation: (wid, id) =>
+    request(`/v1/workspaces/${encodeURIComponent(wid)}/investigations/${encodeURIComponent(id)}`),
+  v1CreateInvestigation: (wid, payload) =>
+    request(`/v1/workspaces/${encodeURIComponent(wid)}/investigations`, { method: 'POST', body: payload }),
+  v1RecordDecision: (wid, id, payload) =>
+    request(`/v1/workspaces/${encodeURIComponent(wid)}/investigations/${encodeURIComponent(id)}/decisions`, {
+      method: 'POST',
+      body: payload,
+    }),
+  v1CreateReport: (wid, payload) =>
+    request(`/v1/workspaces/${encodeURIComponent(wid)}/reports`, { method: 'POST', body: payload }),
+  v1DownloadReport: (downloadUrl) => request(downloadUrl),
+
+  // Legacy / Operations helpers
   getSources: () => request('/analytics/sources'),
-  getCompare: (platforms = 'reddit,youtube,telegram,x,instagram,facebook') => request(`/analytics/compare?platforms=${encodeURIComponent(platforms)}`),
-  getPlatformAnalysis: (platform) => request(`/analytics/platforms/${encodeURIComponent(platform)}`),
   getReplays: () => request('/replays'),
   createReplay: (payload) => request('/replays', { method: 'POST', body: payload }),
   controlReplay: (id, action) => request(`/replays/${id}/${action}`, { method: 'POST' }),
-  importEvents: (payload) => request('/events/import', { method: 'POST', body: payload })
+  getAudience: () => request('/analytics/audience'),
+  getNarrative: (limit = 300) => request(`/analytics/narrative?limit=${limit}`),
+  getCompare: (platforms = 'reddit,youtube,telegram,x,instagram,facebook') =>
+    request(`/analytics/compare?platforms=${encodeURIComponent(platforms)}`),
 };
-
-export const DEMO_EVENTS = [
-  {
-    platform: 'twitter',
-    source_id: 'tw-101',
-    actor_ref: 'disinfo_seed_01',
-    timestamp: '2026-03-01T08:00:00Z',
-    text: 'BREAKING: Critical security breach reported in central communications grid. Do not trust updates.',
-    hashtags: ['securityalert', 'blackout', 'alert'],
-    interactions: [{ kind: 'mention', target_type: 'actor', target_source_id: 'amplifier_bot_99', target_platform: 'twitter' }]
-  },
-  {
-    platform: 'telegram',
-    source_id: 'tg-102',
-    actor_ref: 'amplifier_bot_99',
-    timestamp: '2026-03-01T08:01:15Z',
-    text: 'BREAKING: Critical security breach reported in central communications grid. Do not trust updates.',
-    hashtags: ['securityalert', 'grid'],
-    interactions: [{ kind: 'reply', target_type: 'actor', target_source_id: 'disinfo_seed_01', target_platform: 'telegram' }]
-  },
-  {
-    platform: 'twitter',
-    source_id: 'tw-103',
-    actor_ref: 'bot_relay_44',
-    timestamp: '2026-03-01T08:01:45Z',
-    text: 'BREAKING: Critical security breach reported in central communications grid. Do not trust updates.',
-    hashtags: ['blackout', 'breaking'],
-    interactions: [{ kind: 'share', target_type: 'actor', target_source_id: 'disinfo_seed_01', target_platform: 'twitter' }]
-  },
-  {
-    platform: 'reddit',
-    source_id: 'rd-104',
-    actor_ref: 'citizen_observer',
-    timestamp: '2026-03-01T08:15:00Z',
-    text: 'Seeing suspicious copy-paste posts regarding a grid blackout. Local power is functioning completely normally.',
-    hashtags: ['factcheck', 'local'],
-    interactions: [{ kind: 'reply', target_type: 'actor', target_source_id: 'disinfo_seed_01', target_platform: 'reddit' }]
-  },
-  {
-    platform: 'twitter',
-    source_id: 'tw-105',
-    actor_ref: 'official_press',
-    timestamp: '2026-03-01T08:30:00Z',
-    text: 'Notice: All operational networks and grid stations are operating under standard protocols without interruption.',
-    hashtags: ['pressrelease', 'status'],
-    interactions: [{ kind: 'share', target_type: 'actor', target_source_id: 'citizen_observer', target_platform: 'twitter' }]
-  },
-  {
-    platform: 'dataset',
-    source_id: 'hi-106',
-    actor_ref: 'samachar_hindi',
-    timestamp: '2026-03-01T08:35:00Z',
-    text: 'अधिकारिक सूचना: विद्युत एवं संचार व्यवस्था पूरी तरह से सुरक्षित और सुचारू रूप से कार्य कर रही है। किसी भी अफ़वाह पर ध्यान न दें।',
-    hashtags: ['सूचना', 'समाचार'],
-    interactions: [{ kind: 'share', target_type: 'actor', target_source_id: 'official_press', target_platform: 'dataset' }]
-  }
-];

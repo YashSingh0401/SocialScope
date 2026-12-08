@@ -15,7 +15,7 @@ from graph.builder import GraphBuilder
 from graph.serializers import serialize_to_cytoscape
 from ml.attention.cib import CIBDetector
 from ml.attention.evidence import assemble_evidence_dossier
-from ml.attention.score import AttentionEngine
+from ml.attention.score import AttentionEngine, compute_event_attention
 from ml.sentiment.registry import PIPELINE_VERSION
 from ml.topics.clustering import TopicClusterer
 from ml.topics.labeling import TopicLabeler
@@ -231,21 +231,13 @@ def _compute_and_publish_snapshot(
         for cid, info in clusters.items():
             ev_list = cluster_events[cid]
             cib_res = cib_detector.analyze_coordination(ev_list)
-            neg_count = sum(
-                1 for e in ev_list
-                if isinstance(e.get("analysis"), dict) and e["analysis"].get("sentiment") == "negative"
-            )
-            neg_ratio = (neg_count / len(ev_list)) if ev_list else 0.0
-            plats = set(e.get("platform") for e in ev_list if e.get("platform"))
-            growth_est = min(3.0, len(ev_list) / max(1.0, len(events) / max(1.0, len(clusters))))
-
-            att_res = attention_engine.calculate_attention(
-                growth_rate=growth_est,
-                negative_sentiment_ratio=neg_ratio,
+            att_res = compute_event_attention(
+                ev_list,
+                attention_engine,
+                cib_res,
                 community_count=graph_data["metrics"]["communities_count"],
-                platform_count=len(plats),
-                cib_score=cib_res["coordination_score"],
-                total_volume=len(ev_list),
+                total_dataset_volume=len(events),
+                cluster_count=len(clusters),
             )
             label_data = labeler.label_cluster(ev_list, info.get("centroid"))
             dossier = assemble_evidence_dossier(
@@ -263,19 +255,11 @@ def _compute_and_publish_snapshot(
             alert_records.append((run_id, alert_id, dossier))
     elif events:
         cib_res = cib_detector.analyze_coordination(events)
-        neg_count = sum(
-            1 for e in events
-            if isinstance(e.get("analysis"), dict) and e["analysis"].get("sentiment") == "negative"
-        )
-        neg_ratio = (neg_count / len(events)) if events else 0.0
-        plats = set(e.get("platform") for e in events if e.get("platform"))
-        att_res = attention_engine.calculate_attention(
-            growth_rate=1.0,
-            negative_sentiment_ratio=neg_ratio,
+        att_res = compute_event_attention(
+            events,
+            attention_engine,
+            cib_res,
             community_count=graph_data["metrics"]["communities_count"],
-            platform_count=len(plats),
-            cib_score=cib_res["coordination_score"],
-            total_volume=len(events),
         )
         dossier = assemble_evidence_dossier(
             topic_label="General Conversation Scope",

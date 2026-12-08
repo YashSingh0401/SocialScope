@@ -1,219 +1,179 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import ScreenCard from '../components/ScreenCard';
+import EvidenceDrawer from '../components/EvidenceDrawer';
+import { useFilters } from '../context/FilterContext';
 
-export default function TopicExplorer({ topics, onNavigate }) {
-  const [selectedTopicId, setSelectedTopicId] = useState('top-01');
+export default function TopicExplorer({ topics, evidence, isLoading = false, errorNotice = '', onNavigate }) {
+  const { datasetVersion } = useFilters();
+  const [selectedTopicId, setSelectedTopicId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedLang, setSelectedLang] = useState('all');
+  const [selectedRecord, setSelectedRecord] = useState(null);
+  const triggerRef = useRef(null);
 
-  const topicList = [
-    {
-      topic_id: 'top-01',
-      label: 'Critical Grid Blackout Claims',
-      size: 184,
-      keywords: ['securityalert', 'blackout', 'grid', 'विद्युत', 'हमला'],
-      entities: ['Sector 4 Substation', 'Central Power Grid', 'National Distribution Board'],
-      excerpts: [
-        { id: 'tw-101', platform: 'x', time: '2026-03-05 08:00 UTC', text: 'BREAKING: Critical security breach reported in central communications grid. Do not trust updates.', sentiment: 'negative', confidence: 0.96, lang: 'en' },
-        { id: 'tg-102', platform: 'telegram', time: '2026-03-05 08:01 UTC', text: 'EMERGENCY: Total grid collapse confirmed across Sector 4. Generators failing.', sentiment: 'negative', confidence: 0.94, lang: 'en' },
-        { id: 'hi-106', platform: 'dataset', time: '2026-03-05 08:35 UTC', text: 'अधिकारिक सूचना: विद्युत एवं संचार व्यवस्था पूरी तरह से सुरक्षित है। अफ़वाह पर ध्यान न दें।', sentiment: 'positive', confidence: 0.91, lang: 'hi' }
-      ]
-    },
-    {
-      topic_id: 'top-02',
-      label: 'Official Infrastructure Status Bulletin',
-      size: 96,
-      keywords: ['pressrelease', 'status', 'सुरक्षित', 'प्रशासन', 'ग्रिड'],
-      entities: ['Ministry of Power', 'Grid Operations Desk'],
-      excerpts: [
-        { id: 'tw-105', platform: 'x', time: '2026-03-05 08:30 UTC', text: 'Notice: All operational networks and grid stations are operating under standard protocols without interruption.', sentiment: 'positive', confidence: 0.98, lang: 'en' },
-        { id: 'fb-201', platform: 'facebook', time: '2026-03-05 09:15 UTC', text: 'Public Utility Board: Standard Operations Press Release #2026-08 confirms no disruption.', sentiment: 'neutral', confidence: 0.89, lang: 'en' }
-      ]
-    },
-    {
-      topic_id: 'top-03',
-      label: 'Citizen Fact-Check & Verification',
-      size: 68,
-      keywords: ['factcheck', 'local', 'सत्यापन', 'अफवाह'],
-      entities: ['Civic Truth Watch', 'Community Watch'],
-      excerpts: [
-        { id: 'rd-104', platform: 'reddit', time: '2026-03-05 08:15 UTC', text: 'Seeing viral copypasta regarding power outages. Power is 100% fine in central zone.', sentiment: 'positive', confidence: 0.95, lang: 'en' }
-      ]
-    },
-    {
-      topic_id: 'unassigned',
-      label: 'Unassigned & Noise Cluster',
-      size: 12,
-      keywords: ['general', 'miscellaneous'],
-      entities: [],
-      excerpts: [
-        { id: 'misc-01', platform: 'reddit', time: '2026-03-05 11:00 UTC', text: 'Off-topic discussion regarding weather forecast.', sentiment: 'Pending', confidence: 0.0, lang: 'en' }
-      ]
-    }
-  ];
+  const topicList = topics?.topics || [];
+  const totalEvents = topics?.total_events ?? 0;
+  const noiseCount = topics?.noise_count ?? 0;
 
-  const currentTopic = topicList.find((t) => t.topic_id === selectedTopicId) || topicList[0];
+  const currentTopic =
+    topicList.find((t) => String(t.topic_id) === String(selectedTopicId)) || topicList[0] || null;
 
-  const filteredExcerpts = currentTopic.excerpts.filter((ex) => {
-    const matchesLang = selectedLang === 'all' || ex.lang === selectedLang;
-    const matchesQuery = !searchQuery || ex.text.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesLang && matchesQuery;
+  const evidenceItems = (evidence?.items || []).filter((item) => {
+    if (!searchQuery) return true;
+    return item.text?.toLowerCase().includes(searchQuery.toLowerCase());
   });
 
-  const evidenceRows = filteredExcerpts.map((ex) => ({
+  const evidenceRows = evidenceItems.slice(0, 12).map((ev) => ({
     cells: [
-      <div key="1" style={{ maxWidth: '440px' }}>
-        <p style={{ margin: 0, fontWeight: 500, color: '#1e293b' }}>"{ex.text}"</p>
-        <small style={{ color: '#64748b' }}>{ex.time} · <span className={`platform-pill ${ex.platform}`}>{ex.platform.toUpperCase()}</span></small>
-      </div>,
-      <span key="2" className="platform-pill">{ex.lang.toUpperCase()}</span>,
-      <div key="3" className="confidence-meter">
-        <div className="confidence-bar-bg">
-          <div className="confidence-bar-fill" style={{ width: `${Math.round(ex.confidence * 100)}%` }} />
-        </div>
-        <span>{ex.sentiment === 'Pending' ? 'Pending Analysis' : `${Math.round(ex.confidence * 100)}% (${ex.sentiment})`}</span>
-      </div>
-    ]
+      <span key="1" className={`platform-pill ${ev.platform}`}>{ev.platform}</span>,
+      <span key="2" className="tabular-nums" style={{ fontSize: '12px' }}>
+        <code>{ev.detected_language}</code> · {ev.sentiment}
+      </span>,
+      <span key="3">
+        {ev.text?.slice(0, 130)}{ev.text?.length > 130 ? '...' : ''}
+      </span>,
+    ],
+    record: ev,
   }));
 
   const primaryContent = (
     <div>
       <div className="section-headline-row">
-        <h4 className="section-headline">Representative records</h4>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          <input
-            type="text"
-            className="scope-input"
-            placeholder="Search records in topic..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{ width: '220px' }}
-          />
-          <select
-            className="scope-select"
-            value={selectedLang}
-            onChange={(e) => setSelectedLang(e.target.value)}
-          >
-            <option value="all">All Languages</option>
-            <option value="en">English (en)</option>
-            <option value="hi">Hindi (hi)</option>
-          </select>
+        <div>
+          <h4 className="section-headline">Discovered semantic clusters</h4>
+          <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+            {topicList.length} cluster(s) · {noiseCount} unassigned/noise of {totalEvents} total events
+          </span>
         </div>
+        <input
+          type="search"
+          className="scope-input"
+          placeholder="Filter example records..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          aria-label="Filter example records"
+        />
       </div>
 
-      {/* Topic Selection Pills */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '16px' }}>
-        {topicList.map((t) => (
-          <button
-            key={t.topic_id}
-            className={`btn-toggle-view ${selectedTopicId === t.topic_id ? 'active' : ''}`}
-            onClick={() => setSelectedTopicId(t.topic_id)}
-          >
-            {t.label} ({t.size})
-          </button>
-        ))}
-      </div>
-
-      {/* Record Cards */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        {filteredExcerpts.map((ex) => (
-          <div
-            key={ex.id}
-            style={{
-              padding: '12px 14px',
-              borderRadius: '6px',
-              border: '1px solid var(--color-border)',
-              background: '#ffffff'
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span className={`platform-pill ${ex.platform}`}>{ex.platform.toUpperCase()}</span>
-                <span style={{ fontSize: '12px', color: '#64748b' }}>{ex.time}</span>
-              </div>
-              <span className={`badge-status ${ex.sentiment === 'negative' ? 'critical' : ex.sentiment === 'positive' ? 'ready' : 'pending'}`}>
-                {ex.sentiment.toUpperCase()} · {(ex.confidence * 100).toFixed(0)}%
-              </span>
-            </div>
-            <p style={{ margin: 0, fontSize: '13px', color: '#1e293b', lineHeight: 1.45 }}>
-              "{ex.text}"
-            </p>
-          </div>
-        ))}
-      </div>
-
-      <div style={{ marginTop: '16px' }}>
-        <button
-          className="btn-primary btn-small"
-          onClick={() => onNavigate('/narratives')}
-        >
-          View Timeline (carry topic into Narrative Timeline) →
-        </button>
-      </div>
+      {topicList.length === 0 ? (
+        <div className="empty-data-state" style={{ padding: '24px' }}>
+          <div className="empty-data-title">No topic clusters available</div>
+          <p className="empty-data-desc">At least 2 related records are needed to form a topic cluster.</p>
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '10px' }}>
+          {topicList.map((t) => {
+            const active = currentTopic && String(t.topic_id) === String(currentTopic.topic_id);
+            const share = totalEvents > 0 ? ((t.size / totalEvents) * 100).toFixed(1) : '0.0';
+            return (
+              <button
+                key={t.topic_id}
+                type="button"
+                onClick={() => setSelectedTopicId(t.topic_id)}
+                className="inspector-box"
+                style={{
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  borderColor: active ? 'var(--color-teal)' : 'var(--color-border)',
+                  background: active ? 'var(--color-teal-light)' : '#ffffff',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
+                  <strong style={{ fontSize: '13px', color: 'var(--color-navy-heading)' }}>{t.label}</strong>
+                  <span className="tabular-nums" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-teal-dark)' }}>
+                    {t.size} ({share}%)
+                  </span>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '8px' }}>
+                  {(t.keywords || []).slice(0, 4).map((kw, i) => (
+                    <span key={i} className="platform-pill">{kw}</span>
+                  ))}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 
   const inspectorContent = (
-    <div className="inspector-panel">
-      <div className="section-headline-row">
-        <h4 className="section-headline">Keywords and entities</h4>
-      </div>
-      <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 8px 0' }}>
-        Recurring semantic indicators extracted via multilingual NER.
-      </p>
-
-      <div style={{ marginBottom: '16px' }}>
-        <strong style={{ fontSize: '12px', color: '#142838', textTransform: 'uppercase' }}>Key Keywords</strong>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px' }}>
-          {currentTopic.keywords.map((kw, idx) => (
-            <span key={idx} className="platform-pill" style={{ background: '#e0f2fe', color: '#0369a1' }}>
-              #{kw}
-            </span>
-          ))}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <h4 className="section-headline">Cluster exemplar</h4>
+      {currentTopic ? (
+        <div className="inspector-box">
+          <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-navy-heading)', marginBottom: '6px' }}>
+            {currentTopic.label}
+          </div>
+          <div className="tabular-nums" style={{ fontSize: '11.5px', color: 'var(--color-text-muted)', marginBottom: '8px' }}>
+            Size: {currentTopic.size} / {totalEvents} events
+            {topics?.run_id && <> · Run: <code>{topics.run_id.slice(0, 8)}</code></>}
+          </div>
+          <div style={{ fontSize: '12.5px', padding: '10px', background: 'var(--color-bg-subtle)', borderRadius: '4px', border: '1px solid var(--color-border)' }}>
+            {currentTopic.exemplar_text || 'No exemplar excerpt stored.'}
+          </div>
         </div>
-      </div>
-
-      <div>
-        <strong style={{ fontSize: '12px', color: '#142838', textTransform: 'uppercase' }}>Named Entities</strong>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '6px' }}>
-          {currentTopic.entities.length > 0 ? (
-            currentTopic.entities.map((ent, idx) => (
-              <div key={idx} style={{ padding: '6px 10px', background: 'var(--color-bg-subtle)', borderRadius: '4px', fontSize: '12px' }}>
-                🏢 <strong>{ent}</strong>
-              </div>
-            ))
-          ) : (
-            <small style={{ color: '#94a3b8' }}>No high-confidence entities recognized in unassigned cluster.</small>
-          )}
+      ) : (
+        <div className="inspector-box" style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+          Select a topic cluster to inspect its representative excerpt.
         </div>
-      </div>
+      )}
+      <button type="button" className="btn-secondary btn-small" onClick={() => onNavigate('/alerts')}>
+        Review topic alerts
+      </button>
     </div>
   );
 
   return (
     <div className="screen-container">
-      <header className="screen-header">
+      <div className="screen-header">
         <div className="screen-route-meta">
           <span className="route-pill">/topics</span>
-          <span className="section-kicker">Core Intelligence</span>
+          <span className="section-kicker">Semantic Clustering</span>
         </div>
         <h1 className="screen-title">Topic Explorer</h1>
-        <p className="screen-question">Which records explain a topic label, and how consistently do they fit?</p>
-      </header>
+        <p className="screen-subtitle">
+          Inspect agglomerative topic clusters, keywords, and representative records from the active snapshot.
+        </p>
+      </div>
 
       <ScreenCard
-        scopeFilters={[currentTopic.label, `Lang: ${selectedLang}`, 'All Sentiments']}
+        scopeFilters={[`Version: ${datasetVersion}`, topics?.run_id ? `Run: ${topics.run_id.slice(0, 8)}` : 'Run: live']}
+        coverageLabel={`${totalEvents - noiseCount} / ${totalEvents} clustered`}
+        errorNotice={errorNotice}
+        isLoading={isLoading}
         metricCards={[
-          { label: 'Matched events', value: currentTopic.size, sub: 'Excerpts in topic cluster' },
-          { label: 'Annotated text', value: `${Math.round(currentTopic.size * 0.94)}`, sub: '94% coverage' },
-          { label: 'Languages', value: '2 (en, hi)', sub: 'Multilingual corpus' }
+          { label: 'Topic clusters', value: topicList.length, sub: `from ${totalEvents} events` },
+          { label: 'Unassigned / noise', value: noiseCount, sub: `${totalEvents > 0 ? ((noiseCount / totalEvents) * 100).toFixed(1) : '0.0'}%` },
+          { label: 'Serving source', value: topics?.served_from || 'snapshot', sub: topics?.model_version || '—' },
         ]}
         primaryContent={primaryContent}
         inspectorContent={inspectorContent}
-        evidenceColumns={['Excerpt', 'Language', 'Confidence']}
+        evidenceColumns={['Platform', 'NLP Tags', 'Example Record']}
         evidenceRows={evidenceRows}
-        evidenceTitle="Topic Excerpt Evidence"
+        evidenceTitle="Sampled records in scope"
+        onRowClick={(row, el) => {
+          triggerRef.current = el;
+          setSelectedRecord(row.record);
+        }}
       />
+
+      <EvidenceDrawer
+        isOpen={Boolean(selectedRecord)}
+        title="Record Detail"
+        onClose={() => setSelectedRecord(null)}
+        triggerRef={triggerRef}
+      >
+        {selectedRecord && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
+            <div><strong>ID:</strong> <code>{selectedRecord.event_id}</code></div>
+            <div><strong>Actor:</strong> <code>{selectedRecord.actor_ref || 'missing_actor'}</code></div>
+            <div><strong>Timestamp:</strong> <span className="tabular-nums">{selectedRecord.timestamp}</span></div>
+            <div style={{ padding: '12px', background: 'var(--color-bg-subtle)', border: '1px solid var(--color-border)', borderRadius: '6px' }}>
+              {selectedRecord.text}
+            </div>
+          </div>
+        )}
+      </EvidenceDrawer>
     </div>
   );
 }

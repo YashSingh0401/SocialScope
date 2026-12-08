@@ -1,6 +1,7 @@
 import unittest
 import numpy as np
-from ml.embeddings.embedder import TextEmbedder
+from ml.embeddings.embedder import TextEmbedder, get_embedder
+from ml.embeddings.sentence_embedder import SentenceEmbedder
 
 
 class EmbedderTests(unittest.TestCase):
@@ -46,6 +47,25 @@ class EmbedderTests(unittest.TestCase):
         vectors = self.embedder.fit_transform(texts)
         self.assertEqual(vectors.shape, (3, 32))
         self.assertGreater(float(np.dot(vectors[0], vectors[1])), float(np.dot(vectors[0], vectors[2])))
+
+    def test_auto_embedder_uses_onnx_sentence_embeddings_and_crosslingual_similarity(self):
+        embedder = get_embedder(backend="auto")
+        if not isinstance(embedder, SentenceEmbedder):
+            self.skipTest("ONNX embedding model not installed in .runtime/models/embeddings")
+
+        vectors = embedder.fit_transform([
+            "Power grid outage in Sector 4 causing massive blackout.",
+            "बिजली ग्रिड और सबस्टेशन में भारी फॉल्ट से बत्ती गुल।",
+            "Stock market hits record highs after central bank rate pause.",
+        ])
+        self.assertIsNotNone(embedder._onnx_session)
+        self.assertEqual(vectors.shape, (3, 384))
+        self.assertGreater(float(np.dot(vectors[0], vectors[1])), float(np.dot(vectors[0], vectors[2])))
+        self.assertGreater(float(np.dot(vectors[0], vectors[1])), 0.35)
+
+        second = get_embedder(backend="auto")
+        second.fit_transform(["Power grid outage"])
+        self.assertIs(embedder._onnx_session, second._onnx_session)
 
 
 if __name__ == "__main__":

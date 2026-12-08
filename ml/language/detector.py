@@ -1,65 +1,51 @@
+"""Language detection with FastText primary and langid fallback."""
+import os
 import re
 import unicodedata
 from functools import lru_cache
 from langid.langid import LanguageIdentifier, model
 
-_HINDI_MARKERS = {
-    'है', 'हैं', 'हूँ', 'था', 'थी', 'थे', 'में', 'के', 'की', 'का',
-    'को', 'से', 'पर', 'और', 'नहीं', 'यह', 'वह', 'बहुत', 'लिए',
-    'आपकी', 'आपने', 'किया', 'करना', 'होगा', 'होगी', 'हुई', 'हुआ',
-    'मुझे', 'मेरा', 'मेरी', 'हमारा', 'गया', 'गई', 'इस', 'उस'
-}
+from ml.language.fasttext_detector import (
+    create_fasttext_detector,
+    detect_hinglish_score,
+    _HINGLISH_MARKERS,
+    _HINDI_MARKERS,
+    _MARATHI_MARKERS,
+    _TOKEN_RE,
+    _is_devanagari,
+    _is_arabic,
+    _apply_hinglish_normalization,
+)
 
-_MARATHI_MARKERS = {
-    'आहे', 'आहेत', 'नाही', 'तुम्ही', 'तुमच्या', 'माझ्या', 'साठी',
-    'मध्ये', 'केले', 'झाले', 'आणि', 'खूप', 'मदतीबद्दल'
-}
+_FASTTEXT_DETECTOR = None
 
-_TOKEN_RE = re.compile(r'[a-zA-Z0-9_\u0900-\u0963\u0966-\u096F\u0971-\u097F]+')
+
+def _get_fasttext_detector():
+    """Lazy-load FastText detector."""
+    global _FASTTEXT_DETECTOR
+    if _FASTTEXT_DETECTOR is None:
+        model_path = os.environ.get("SOCIALSCOPE_FASTTEXT_MODEL_PATH")
+        confidence = float(os.environ.get("SOCIALSCOPE_FASTTEXT_CONFIDENCE", "0.5"))
+        auto_download = os.environ.get("SOCIALSCOPE_FASTTEXT_AUTO_DOWNLOAD", "true").lower() == "true"
+        _FASTTEXT_DETECTOR = create_fasttext_detector(
+            model_path=model_path,
+            confidence_threshold=confidence,
+            auto_download=auto_download
+        )
+    return _FASTTEXT_DETECTOR
 
 
 @lru_cache(maxsize=1)
-def identifier():
+def _langid_identifier():
     return LanguageIdentifier.from_modelstring(model, norm_probs=True)
 
 
-_HINGLISH_MARKERS = {
-    'hai', 'hain', 'hoon', 'tha', 'thi', 'the', 'mein', 'ke', 'ki', 'ka',
-    'ko', 'se', 'par', 'aur', 'nahi', 'nahin', 'yeh', 'woh', 'bohot', 'bhut',
-    'liye', 'yaar', 'bakwas', 'acchi', 'achha', 'kar', 'raha', 'rha', 'gaya', 'gya',
-    'mujh', 'tujh', 'mera', 'tera', 'humara', 'aapka', 'kya', 'kyu', 'kyun', 'thi',
-    'rhi', 'rha', 'kr', 'krte', 'karo', 'rahe'
-}
-
-
-def _is_devanagari(char: str) -> bool:
-    code = ord(char)
-    return 0x0900 <= code <= 0x097F
-
-
-def _is_arabic(char: str) -> bool:
-    code = ord(char)
-    return 0x0600 <= code <= 0x06FF
-
-
-def _apply_hinglish_normalization(text: str) -> str:
-    hinglish_map = {
-        'a': 'आ', 'b': 'ब', 'c': 'च', 'd': 'द', 'e': 'ए', 'f': 'फ',
-        'g': 'ग', 'h': 'ह', 'i': 'ई', 'j': 'ज', 'k': 'क', 'l': 'ल',
-        'm': 'म', 'n': 'न', 'o': 'ओ', 'p': 'प', 'q': 'क', 'r': 'र',
-        's': 'स', 't': 'त', 'u': 'उ', 'v': 'व', 'w': 'व', 'x': 'एक्स',
-        'y': 'य', 'z': 'जेड'
-    }
-    hinglish_pattern = re.compile(r'[a-zA-Z]')
-    return hinglish_pattern.sub(lambda m: hinglish_map.get(m.group().lower(), m.group()), text)
-
-
 def detect(text):
+    """Detect language using FastText primary with langid fallback."""
     if not text or not isinstance(text, str):
         return {'language': 'und', 'language_score': None, 'language_status': 'insufficient_text'}
 
     text = unicodedata.normalize('NFC', text)
-    original_text = text
     text = re.sub(r'https?://\S+|www\.\S+|@\w+', ' ', text)
 
     alpha_chars = [c for c in text if c.isalpha()]
@@ -67,28 +53,31 @@ def detect(text):
         return {'language': 'und', 'language_score': None, 'language_status': 'insufficient_text'}
 
     sample = text[:10000]
-    ident = identifier()
+    hinglish_score = detect_hinglish_score(sample, alpha_chars)
+
+    # Check Romanized Hindi / Hinglish early when strong marker evidence exists
+    if hinglish_score is not None:
+        return {'language': 'hi', 'language_score': hinglish_score, 'language_status': 'detected'}
+
+    # Try FastText first
+    ft_detector = _get_fasttext_detector()
+    if ft_detector and ft_detector._model:
+        ft_result = ft_detector.detect(sample)
+        if ft_result['language_status'] == 'detected':
+            return ft_result
+
+    # Fallback to langid with enhanced logic
+    ident = _langid_identifier()
     language, score = ident.classify(sample)
     score = float(score)
 
     # 1. High confidence non-English or very high confidence English
     if (language != 'en' and score >= 0.8) or (language == 'en' and score >= 0.99):
-        # Even if high confidence English, check if it's actually Hinglish
-        tokens = set(_TOKEN_RE.findall(sample.lower()))
-        if len(tokens.intersection(_HINGLISH_MARKERS)) >= 2:
-            # Looks like Hinglish despite langid score
-            norm_sample = _apply_hinglish_normalization(sample)
-            norm_lang, norm_score = ident.classify(norm_sample)
-            if norm_lang == 'hi' and float(norm_score) > 0.5:
-                return {'language': 'hi', 'language_score': float(norm_score), 'language_status': 'detected'}
-
         return {'language': language, 'language_score': score, 'language_status': 'detected'}
 
-    # 2. Check for Hinglish markers in low confidence or English detections
+    # 2. Check for borderline Hinglish via transliteration normalization if a single marker matched
     tokens = set(_TOKEN_RE.findall(sample.lower()))
-    hinglish_hits = tokens.intersection(_HINGLISH_MARKERS)
-
-    if hinglish_hits:
+    if tokens.intersection(_HINGLISH_MARKERS):
         norm_sample = _apply_hinglish_normalization(sample)
         norm_lang, norm_score = ident.classify(norm_sample)
         if norm_lang == 'hi' and float(norm_score) > 0.4:
@@ -109,7 +98,7 @@ def detect(text):
                 'language_status': 'detected',
             }
 
-    # Conservative Arabic-script fallback when langid already prefers Arabic
+    # 4. Conservative Arabic-script fallback when langid already prefers Arabic
     arabic_ratio = sum(1 for c in alpha_chars if _is_arabic(c)) / len(alpha_chars)
     if arabic_ratio >= 0.7 and language == 'ar' and score >= 0.5:
         return {'language': 'ar', 'language_score': score, 'language_status': 'detected'}
@@ -117,3 +106,12 @@ def detect(text):
     # These are normalized model scores, not calibrated correctness probabilities.
     return {'language': 'und', 'language_score': score, 'language_status': 'uncertain'}
 
+
+# Export for backward compatibility
+_HINGLISH_MARKERS = _HINGLISH_MARKERS
+_HINDI_MARKERS = _HINDI_MARKERS
+_MARATHI_MARKERS = _MARATHI_MARKERS
+_TOKEN_RE = _TOKEN_RE
+_is_devanagari = _is_devanagari
+_is_arabic = _is_arabic
+_apply_hinglish_normalization = _apply_hinglish_normalization

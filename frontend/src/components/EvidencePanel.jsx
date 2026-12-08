@@ -44,10 +44,10 @@ export default function EvidencePanel({ dossier }) {
         </div>
 
         <div className="evidence-box">
-          <h4>🤖 Coordinated Inauthentic Behavior</h4>
+          <h4>Coordinated Inauthentic Behavior</h4>
           {cib ? (
             <div className="cib-content">
-              <p><strong>CIB Status:</strong> {cib.is_coordinated ? '⚠️ Detected' : 'Organic / Low Coordination'}</p>
+              <p><strong>CIB Status:</strong> {cib.is_coordinated ? 'Detected' : 'Organic / Low Coordination'}</p>
               <p><strong>Coordination Score:</strong> {formatPercentage(cib.coordination_score)}</p>
               <p><strong>Copypasta Clusters:</strong> {cib.copypasta_clusters || 0}</p>
               <p><strong>Rapid Synchronized Bursts:</strong> {cib.burst_count || 0}</p>

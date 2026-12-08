@@ -1,10 +1,15 @@
 import React from 'react';
 import { useFilters } from '../context/FilterContext';
 
-export default function TopScopeBar({ isConnected, onOpenSources }) {
+export default function TopScopeBar({
+  isConnected,
+  datasets = [],
+  onOpenSources,
+  onRefresh,
+}) {
   const {
-    dataset,
-    setDataset,
+    datasetVersion,
+    setDatasetVersion,
     mode,
     setMode,
     dateRange,
@@ -13,40 +18,51 @@ export default function TopScopeBar({ isConnected, onOpenSources }) {
     setLanguage,
     timezone,
     setTimezone,
-    refreshKey,
-    triggerRefresh
+    triggerRefresh,
   } = useFilters();
+
+  const handleRefresh = () => {
+    if (onRefresh) onRefresh();
+    else triggerRefresh();
+  };
 
   return (
     <header className="top-scope-bar" role="banner">
       <div className="scope-selectors">
-        {/* Dataset Selector */}
+        {/* Live Dataset Version Selector */}
         <div className="scope-control">
           <label htmlFor="dataset-select">Dataset</label>
           <select
             id="dataset-select"
             className="scope-select"
-            value={dataset}
-            onChange={(e) => setDataset(e.target.value)}
+            value={datasetVersion}
+            onChange={(e) => setDatasetVersion(e.target.value)}
           >
-            <option value="power-grid-campaign-2026">power-grid-campaign-2026 (348 records)</option>
-            <option value="cross-border-rumor-sweep">cross-border-rumor-sweep (184 records)</option>
-            <option value="regional-election-seed-probe">regional-election-seed-probe (92 records)</option>
+            <option value="">Choose dataset...</option>
+            <option value="live-stream">live-stream (Continuous Ingest)</option>
+            {datasets.map((ds) => {
+              const ver = ds.active_version_id || ds.dataset_id;
+              return (
+                <option key={ds.dataset_id} value={ver}>
+                  {ds.name} ({ds.version_count || 1} ver)
+                </option>
+              );
+            })}
           </select>
         </div>
 
-        {/* Mode Toggle: Replay vs Live */}
+        {/* Mode Toggle: Snapshot vs Live */}
         <div className="scope-control">
           <label>Mode</label>
           <div className="mode-toggle-group" role="radiogroup" aria-label="Stream Mode">
             <button
               type="button"
-              className={`mode-toggle-btn ${mode === 'replay' ? 'active' : ''}`}
-              onClick={() => setMode('replay')}
-              aria-checked={mode === 'replay'}
+              className={`mode-toggle-btn ${mode === 'snapshot' ? 'active' : ''}`}
+              onClick={() => setMode('snapshot')}
+              aria-checked={mode === 'snapshot'}
               role="radio"
             >
-              Replay
+              Snapshot
             </button>
             <button
               type="button"
@@ -62,17 +78,17 @@ export default function TopScopeBar({ isConnected, onOpenSources }) {
 
         {/* Date Range Selector */}
         <div className="scope-control">
-          <label htmlFor="daterange-select">Dates</label>
+          <label htmlFor="daterange-select">Window</label>
           <select
             id="daterange-select"
             className="scope-select"
             value={dateRange}
             onChange={(e) => setDateRange(e.target.value)}
           >
-            <option value="last-7-days">Last 7 days</option>
+            <option value="all">All available UTC</option>
             <option value="last-24-hours">Last 24 hours</option>
+            <option value="last-7-days">Last 7 days</option>
             <option value="last-30-days">Last 30 days</option>
-            <option value="custom">Custom window</option>
           </select>
         </div>
 
@@ -102,32 +118,37 @@ export default function TopScopeBar({ isConnected, onOpenSources }) {
             onChange={(e) => setTimezone(e.target.value)}
           >
             <option value="UTC">UTC (+00:00)</option>
-            <option value="Local">Local (IST +05:30)</option>
+            <option value="Local">Local (+05:30)</option>
           </select>
         </div>
       </div>
 
       <div className="top-scope-actions">
-        <span className="status-badge-live" title="Backend health">
+        <span
+          className={`status-badge-live ${isConnected ? 'online' : 'offline'}`}
+          title={isConnected ? 'Connected to authenticated SocialScope API' : 'API disconnected or unavailable'}
+        >
           <span className="pulse-indicator" />
-          {isConnected ? 'API Live' : 'Offline / Standalone'}
+          {isConnected ? 'Connected' : 'Disconnected'}
         </span>
 
         <button
+          type="button"
           className="btn-secondary btn-small"
-          onClick={triggerRefresh}
+          onClick={handleRefresh}
           title="Refresh current data view"
           aria-label="Refresh view"
         >
-          ↻ Refresh
+          Refresh
         </button>
 
         <button
+          type="button"
           className="btn-primary btn-small"
           onClick={onOpenSources}
-          title="Manage replay datasets and connectors"
+          title="Manage datasets, imports, and background jobs"
         >
-          Datasets & Connectors
+          Sources & Jobs
         </button>
       </div>
     </header>

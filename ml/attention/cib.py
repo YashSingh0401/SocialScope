@@ -1,5 +1,7 @@
+from collections import Counter, defaultdict
 from typing import List, Dict, Any
 from datetime import datetime
+import math
 import re
 import unicodedata
 
@@ -45,21 +47,56 @@ class CIBDetector:
         unique_actors = set(actors)
         total_events = len(events)
 
-        # 1. Content duplication check across different actors
+        # 1. Content duplication check across different actors using exact AllPairs prefix filtering
         token_sets = [self._tokenize(e.get("text", "")) for e in events]
+        actor_counts = Counter(actors)
+        total_pairs = (total_events * (total_events - 1)) // 2 - sum(
+            c * (c - 1) // 2 for c in actor_counts.values()
+        )
         high_similarity_pairs = 0
-        total_pairs = 0
         duplicated_actors = set()
 
-        for i in range(total_events):
-            for j in range(i + 1, total_events):
-                if actors[i] != actors[j]:  # Only compare between different actors
-                    total_pairs += 1
-                    sim = self._jaccard(token_sets[i], token_sets[j])
-                    if sim >= self.text_similarity_threshold:
+        if total_pairs > 0:
+            threshold = self.text_similarity_threshold
+            df: Dict[str, int] = Counter()
+            for ts in token_sets:
+                for tok in ts:
+                    df[tok] += 1
+
+            # Process sets in ascending size order: any pair (i, j) with |S_i| <= |S_j|
+            # and Jaccard(S_i, S_j) >= T MUST share >= ceil(T * |S_j|) elements, so S_i's full
+            # tokens MUST intersect S_j's rarest prefix of length |S_j| - ceil(T * |S_j|) + 1.
+            sorted_indices = sorted(
+                (i for i, ts in enumerate(token_sets) if ts),
+                key=lambda i: (len(token_sets[i]), i),
+            )
+            sorted_tokens = {
+                i: sorted(token_sets[i], key=lambda tok: (df[tok], tok))
+                for i in sorted_indices
+            }
+            inverted: Dict[str, List[int]] = defaultdict(list)
+
+            for idx in sorted_indices:
+                toks_j = sorted_tokens[idx]
+                len_j = len(toks_j)
+                min_i_len = math.ceil(threshold * len_j) if threshold > 0 else 1
+                prefix_len = min(len_j, len_j - min_i_len + 1)
+
+                candidate_ids = set()
+                for tok in toks_j[:prefix_len]:
+                    for cand_i in inverted.get(tok, ()):
+                        if len(token_sets[cand_i]) >= min_i_len and actors[cand_i] != actors[idx]:
+                            candidate_ids.add(cand_i)
+
+                for cand_i in candidate_ids:
+                    sim = self._jaccard(token_sets[cand_i], token_sets[idx])
+                    if sim >= threshold:
                         high_similarity_pairs += 1
-                        duplicated_actors.add(actors[i])
-                        duplicated_actors.add(actors[j])
+                        duplicated_actors.add(actors[cand_i])
+                        duplicated_actors.add(actors[idx])
+
+                for tok in toks_j:
+                    inverted[tok].append(idx)
 
         duplication_ratio = (high_similarity_pairs / total_pairs) if total_pairs > 0 else 0.0
         if duplication_ratio >= 0.25 and len(duplicated_actors) >= 2:

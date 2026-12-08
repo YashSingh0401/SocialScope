@@ -10,7 +10,7 @@ from ml.trends.detector import TrendDetector
 from graph.builder import GraphBuilder
 from graph.serializers import serialize_to_cytoscape
 from ml.attention.cib import CIBDetector
-from ml.attention.score import AttentionEngine
+from ml.attention.score import AttentionEngine, compute_event_attention
 from ml.attention.evidence import assemble_evidence_dossier
 from backend.app.services.investigations import (
     get_investigation as svc_get_investigation,
@@ -34,6 +34,12 @@ class DecisionPayload(BaseModel):
     note: str = ""
     expected_revision: int = 1
     analyst: str = "Lead Analyst"
+    signals: dict[str, float] | None = None
+
+
+class AttentionFeedbackPayload(BaseModel):
+    signals: dict[str, float]
+    expected_severity: str
 
 _clusterer = TopicClusterer(min_samples=2)
 _labeler = TopicLabeler(top_k_keywords=4)
@@ -192,19 +198,13 @@ def alerts(limit: int = Query(200, ge=10, le=1000), dataset_version: str | None 
         for cid, info in clusters.items():
             ev_list = cluster_events[cid]
             cib_res = _cib_detector.analyze_coordination(ev_list)
-
-            neg_count = sum(1 for e in ev_list if isinstance(e.get('analysis'), dict) and e['analysis'].get('sentiment') == 'negative')
-            neg_ratio = (neg_count / len(ev_list)) if ev_list else 0.0
-            plats = set(e.get('platform') for e in ev_list if e.get('platform'))
-            growth_est = min(3.0, len(ev_list) / max(1.0, len(events) / max(1.0, len(clusters))))
-
-            att_res = _attention_engine.calculate_attention(
-                growth_rate=growth_est,
-                negative_sentiment_ratio=neg_ratio,
+            att_res = compute_event_attention(
+                ev_list,
+                _attention_engine,
+                cib_res,
                 community_count=graph_data['metrics']['communities_count'],
-                platform_count=len(plats),
-                cib_score=cib_res['coordination_score'],
-                total_volume=len(ev_list)
+                total_dataset_volume=len(events),
+                cluster_count=len(clusters),
             )
 
             label_data = _labeler.label_cluster(ev_list, info.get('centroid'))
@@ -219,17 +219,11 @@ def alerts(limit: int = Query(200, ge=10, le=1000), dataset_version: str | None 
             alerts_list.append(dossier)
     else:
         cib_res = _cib_detector.analyze_coordination(events)
-        neg_count = sum(1 for e in events if isinstance(e.get('analysis'), dict) and e['analysis'].get('sentiment') == 'negative')
-        neg_ratio = (neg_count / len(events)) if events else 0.0
-        plats = set(e.get('platform') for e in events if e.get('platform'))
-
-        att_res = _attention_engine.calculate_attention(
-            growth_rate=1.0,
-            negative_sentiment_ratio=neg_ratio,
+        att_res = compute_event_attention(
+            events,
+            _attention_engine,
+            cib_res,
             community_count=graph_data['metrics']['communities_count'],
-            platform_count=len(plats),
-            cib_score=cib_res['coordination_score'],
-            total_volume=len(events)
         )
         dossier = assemble_evidence_dossier(
             topic_label="General Conversation Scope",
@@ -374,6 +368,16 @@ def record_decision_endpoint(inv_id: str, payload: DecisionPayload):
             expected_revision=payload.expected_revision,
             analyst=payload.analyst
         )
+        if payload.signals and _attention_engine._weight_learner is not None:
+            decision_lower = payload.decision.lower()
+            mapped = None
+            if decision_lower in ("confirmed", "escalated", "critical", "high_risk"):
+                mapped = "CRITICAL"
+            elif decision_lower in ("dismissed", "false_positive", "benign"):
+                mapped = "LOW"
+            if mapped:
+                _attention_engine._weight_learner.record_feedback_sample(payload.signals, mapped)
+                _attention_engine.reload_weights()
         return {'status': 'recorded', 'entry': updated}
     except KeyError:
         raise HTTPException(status_code=404, detail=f"Investigation '{inv_id}' not found")
@@ -743,6 +747,29 @@ def narrative_phases(limit: int = Query(300, ge=10, le=1000)):
         })
 
     return {'stages': stage_data, 'total_tracked': total}
+
+
+@router.get('/attention/weights')
+def get_attention_weights():
+    """Return active AttentionEngine signal weights and learner fit status."""
+    wl = _attention_engine._weight_learner
+    return {
+        'weights': _attention_engine.get_current_weights(),
+        'is_fitted': bool(wl and wl.is_fitted),
+    }
+
+
+@router.post('/attention/feedback')
+def submit_attention_feedback(payload: AttentionFeedbackPayload):
+    """Record labeled severity feedback for AttentionWeightLearner."""
+    wl = _attention_engine._weight_learner
+    if wl is None:
+        raise HTTPException(status_code=400, detail="Weight learner is disabled")
+    if payload.expected_severity not in ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL'):
+        raise HTTPException(status_code=400, detail="expected_severity must be LOW, MEDIUM, HIGH, or CRITICAL")
+    res = wl.record_feedback_sample(payload.signals, payload.expected_severity)
+    _attention_engine.reload_weights()
+    return {**res, 'active_weights': _attention_engine.get_current_weights()}
 
 
 
